@@ -19,7 +19,11 @@ Azóta a kézi JSON export/import és videó-újracsatolás is elkészült (11. 
 Automatikus sessionmentés és refresh recovery továbbra sincs; export nélkül a
 runtime eventek és játékosmódosítások elvesznek. A shortcutkiosztás automatikusan megmarad.
 
-## Aktuális állapot – 2026. november 13.
+## Aktuális állapot – 2026. november 29.
+
+A `develop` jelenlegi kódja alapján a persistence Phase 1–3 elkészült;
+az IndexedDB autosave/recovery és az EN/HU UI még tervezett. Az alábbi refaktor-
+és kiadási eredmények a november 13-i történeti ellenőrzést dokumentálják.
 
 **Állapot: clean-code / robustness refaktor és dokumentáció elkészült, mainre kiadva.**
 A refaktor nem adott új dependency-t, backendréteget vagy globális state store-t.
@@ -106,7 +110,8 @@ Unknown player fallback, szűrt Review és a tagging workflow megmaradt.
   reattach match/mismatch és retry, panel/Review regressziók, valamint keskeny viewportok.
   A sikeres importpróba nem helyettesíti ezeket az ellenőrzéseket.
 
-**Következő termékprioritás:** IndexedDB autosave/recovery. A kézi session export/import/
+**Következő termékprioritások:** Phase 4 IndexedDB autosave/recovery, majd EN/HU UI
+a Nagykeró publikus beta előtt. A kézi session export/import/
 reattach már kész alap; a saved analyses könyvtár, summaries/CSV, Review shortcutok
 és lead-in settings továbbra is tervezettek. Újabb általános React-refaktor nem önálló cél.
 
@@ -213,8 +218,9 @@ szimulált komponensellenőrzése sikeres. A valódi böngészős ellenőrzés m
 
 ### 4. Kézi mentés és megmaradó visszajelzés
 
-**Állapot: elkészült.** Az új termékdöntés szerint az automatikus mentés és az
-időzített visszajelzés nem cél; az alábbi működés a 3. feladattal elkészült.
+**Állapot: elkészült.** Az event automatikus véglegesítése és az időzített
+visszajelzés nem cél; az alábbi működés a 3. feladattal elkészült.
+A már committed sessionadatok tervezett háttérmentése ettől külön feladat (11.1).
 
 - [x] A Player kiválasztása után külön Save gomb mentse a validált eseményt.
 - [x] A form submit és a Ctrl+Enter / Cmd+Enter ugyanazt az `EventForm.saveEvent`
@@ -729,8 +735,8 @@ az eventtípusok későbbi módosítása és migrációja továbbra is külön r
 
 **Állapot: részben elkészült.** A 7.1 Add Player / editable roster foundation,
 7.2 Edit Player és 7.3 Delete Player elkészült, szimulált működési ellenőrzéssel.
-A runtime roster egyetlen React state-ben él; a tartós mentés és az
-active/inactive modell későbbi feladat.
+A runtime roster egyetlen React state-ben él; a kézi JSON mentés/visszatöltés
+már kész (11.1), az automatikus megőrzés és az active/inactive modell későbbi feladat.
 
 - [x] A felhasználó vehessen fel új játékost.
 - [x] Új játékosnál legalább név legyen megadható.
@@ -1103,6 +1109,22 @@ valamint a megnyitás/Close/Escape/focus-return működését. A komponens- és 
 szimuláltak; a böngészős manuális ellenőrzést nem helyettesítik. A korábbi 98-as
 tesztszám a történeti v1 release-hez tartozik.
 
+#### 10.1 Hungarian / English UI – tervezett
+
+**Állapot: tervezett; publikus beta előtti prioritás a Phase 4 után.**
+
+- [ ] `EN | HU` nyelvváltó; English az alapértelmezett, teljes Hungarian UI-fordítással.
+- [ ] A kiválasztott nyelv maradjon meg localStorage-ban, a sessionadatoktól külön.
+- [ ] Egyszerű saját, típusos translation layer; külső translation API nélkül.
+- [ ] Fordítási scope: landing; Events / Players / Shortcuts / Session; EventForm;
+      event type, subtype és outcome labelek; validation; Review; import/export;
+      reattachment; confirmations/errors/status messages; accessibility labels;
+      How to Use. A How to Use screenshotok első körben maradhatnak angolul.
+- [ ] Csak a megjelenített label változzon: például EN `Ball Recovery`, HU
+      `Labdaszerzés`. A domainértékek (`ball-recovery`, `completed`, `key-pass`)
+      maradjanak változatlanok a runtime state-ben, eventmodellben, session JSON-ban
+      és import/exportban. A nyelvváltás nem módosítja az adatmodellt vagy a sémát.
+
 ### 11. Tartós adatmentés – local-first alap, opcionális backend
 
 **Állapot: részben elkészült – Phase 1, Phase 2 és Phase 3 implementálva.**
@@ -1127,11 +1149,10 @@ kölcsönösen kizárja egymást; az Escape prioritása és a nyitógombra vissz
       A Session panelből és videó nélküli kezdőnézetből is elérhető. Hibánál és Cancelnél
       a jelenlegi munka érintetlen marad; megerősítés után a régi videót lecsatoljuk.
 - [x] Phase 3 – video re-attachment, metadata mismatch warning és importált session folytatása.
-- [ ] Phase 4 – IndexedDB autosave + recovery.
+- [ ] Phase 4 – IndexedDB autosave + recovery: a következő fejlesztési fázis,
+      publikus beta előtti prioritás; részletes scope alább.
 - [x] A helyi videó újracsatolása fájlválasztással; név, méret és időtartam alapján
       eltérésjelzés. A videót és a futásidejű blob URL-t nem mentjük a sessionfájlba.
-- [ ] IndexedDB autosave és recovery a már elmentett eventekre és roster-módosításokra,
-      látható mentési állapottal és hibakezeléssel.
 - [x] Importvalidáció és `schemaVersion`; hibás vagy nem támogatott fájl ne írja felül
       csendben az aktuális munkát. A roster cseréjének szabálya legyen egyértelmű.
 - [x] Stabil player/event kapcsolatok és a `nextPlayerId` megőrzése; import után se
@@ -1148,7 +1169,9 @@ a fájl azonosságát. Sikertelen import vagy recovery hagyja meg az aktuális m
 
 **Fontos:** az event továbbra is explicit Save / Ctrl+Enter / Cmd+Enter művelettel
 kerül a mentett események közé. A session háttérmentése nem véglegesíthet félkész draftot.
-A JSON export hordozható biztonsági másolat; az IndexedDB nem garantált archívum.
+A tervezett IndexedDB autosave kényelmes, ugyanazon böngészőben használható recovery;
+a JSON export továbbra is hordozható, kézi biztonsági másolat. Eltérő célt szolgálnak,
+egyik sem váltja ki a másikat; az IndexedDB nem garantált archív tárhely.
 A CSV külön elemzési kimenet, nem a sessionformátum helyettesítője.
 
 A jelenlegi stabil ID-kra és típusos eventmodellre építünk. A jelenlegi adatszerződést
@@ -1249,12 +1272,47 @@ candidate és aktív URL-ek felszabadítását, illetve az export → import →
 tagging/Review/player CRUD integrációt. A média-/komponensellenőrzések szimuláltak;
 a valódi böngészős, helyi videófájlos ellenőrzés még hátravan.
 
+**Phase 4 – IndexedDB autosave + recovery (tervezett, következő fázis):**
+
+A cél, hogy ne kelljen minden változtatás után JSON-t exportálni: a committed
+eventek és roster-változtatások ugyanabban a böngészőben automatikusan megmaradjanak,
+és refresh vagy böngészőbezárás után felajánlható legyen a session visszaállítása.
+
+- [ ] Autosave kizárólag committed session data alapján: saved events, players/roster,
+      `nextPlayerId`, `nextEventId`, match/session metadata, video metadata és a
+      visszaállításhoz szükséges stabil adatok. A meglévő verziózott session-
+      adatszerződésre épüljön, indokolatlan JSON-schema-módosítás nélkül.
+- [ ] Kizárt adatok: félkész EventForm draft, pending event, filter state, Review index,
+      overlay state, modal state, playback position, Blob/Object URL és a videófájl.
+      A videó a felhasználó gépén marad; nem kerül adatbázisba vagy feltöltésre.
+- [ ] Az event csak explicit Save / Ctrl+Enter / Cmd+Enter után váljon mentett
+      eseménnyé. Az autosave nem véglegesíthet draftot vagy félkész szerkesztést.
+- [ ] Induláskor recovery check; találat esetén egyértelmű `Recover session` /
+      `Start fresh` választás. Ne legyen automatikus, csendes session restore.
+      A választás előtt a friss kezdeti state ne írja felül a recovery adatot;
+      Start fresh esetén a korábbi recovery tudatosan eldobható.
+- [ ] Recovery után events + roster + session data visszaállítása, majd manuális
+      `Reattach video` az eredeti helyi fájlra; ezután `Continue analysis`.
+      A meglévő metadata comparison és mismatch warning használható; videó és
+      playback position nem áll vissza automatikusan.
+- [ ] Visszaállítás előtt ugyanaz a runtime session validator (`validateSession`,
+      `src/utils/sessionImport.ts`) ellenőrizze az adatot, mint JSON importnál.
+      Hibás vagy inkompatibilis recovery ne módosítsa az aktuális runtime state-et.
+- [ ] IndexedDB hiba esetén az alkalmazás maradjon teljesen használható;
+      az `Export session` továbbra is kézi biztonsági mentési lehetőség.
+- [ ] A Session panel látható státuszai például: `Checking...`, `Saving...`,
+      `Saved locally`, `Autosave unavailable`. Nem elérhető autosave esetén:
+      `Use Export session to create a manual backup.` Ezek is az i18n scope részei.
+- [ ] Első verzió: egyetlen aktuális recovery session. Multi-session library,
+      Saved Analyses lista és session history külön jövőbeli saved-analysis
+      management funkció; cloud sync, account és backend sem része a Phase 4-nek.
+
 #### 11.2 Backend / account / sync – későbbi, opcionális irány
 
 - [ ] Backend alapú match/event/roster tárolás, ha tényleges használati igény indokolja.
 - [ ] Authentication és eszközök közötti session/settings sync, külön fejlesztésként.
 
-A backend és a login nem előfeltétele a helyi sessionmentésnek.
+A backend és a login nem előfeltétele a helyi sessionmentésnek vagy a publikus betának.
 
 ## Kutatásból levont fejlesztési irányok – 2026. november 9.
 
@@ -1275,13 +1333,15 @@ ne váljon zsúfolttá; az új részletek meglévő panelekbe vagy opcionális m
 
 ### Következő fejlesztések javasolt sorrendje
 
-Az alábbi sorrend a kutatás utáni ajánlás; a korábbi, backendközpontú sorrendet váltja fel.
+Az alábbi sorrend a kutatás utáni ajánlás, a november 29-i publikus beta prioritásaival
+aktualizálva; a korábbi, backendközpontú sorrendet váltja fel.
 P0: a munka megőrzése; P1: következő hasznos bővítések; P2: közepes, későbbi lépés.
 
 | #   | Fejlesztési irány                                 | Lényeg                                                            | Prioritás |
 | --- | ------------------------------------------------- | ----------------------------------------------------------------- | --------- |
 | 1   | Session JSON save/load + videó újracsatolás – elkészült | Meglévő alap; roundtrip/allocator javítás kész, 11.1 pont     | Kész      |
 | 2   | IndexedDB autosave + recovery                     | A már mentett munka folytatható refresh után                      | P0        |
+| 2a  | EN/HU bilingual UI                               | Phase 4 után, publikus beta előtt; scope: 10.1                    | P0        |
 | 3   | Roster active/inactive bővítés                    | A rostermentés már P0; itt a használt játékosok archiválása a cél | P1        |
 | 4   | Event/player/outcome summary + CSV                | Egyszerű, kattintható összesítések és export                      | P1        |
 | 5   | Egységes event + video-control shortcutok         | A 8.1–8.3 szerinti közös action/collision modell                  | P1        |
@@ -1290,6 +1350,24 @@ P0: a munka megőrzése; P1: következő hasznos bővítések; P2: közepes, ké
 | 8   | Egy lépéses undo                                  | Utolsó létrehozás/törlés visszavonása a kész Edit/Delete mellé    | P1        |
 | 9   | Favorite + opcionális note                        | Fontos jelenetek kijelölése, rövid edzői megjegyzés               | P1        |
 | 10  | Virtuális clip range + selected/favorite playlist | Kezdő/végidő és rendezett válogatás a helyi videóból              | P2        |
+
+### Nagykeró public beta – launch readiness
+
+Tervezett útvonal: `nagykero.wordpress.hu` → MatchMark bemutató oldal / cikk →
+Vercel production alkalmazás. Local-first, ingyenes public beta; nem enterprise
+production ígéret. A videó helyben marad, videófeltöltés és backend nem szükséges.
+
+- [ ] IndexedDB autosave/recovery (Phase 4, 11.1).
+- [ ] EN/HU bilingual UI (10.1).
+- [ ] Teljes manuális browser smoke test: tagging/explicit Save, roster, Review,
+      JSON roundtrip, recovery/Start fresh, reattach, nyelvváltás, hibák és fókusz.
+- [ ] Production Vercel verification az induló verzióval, az automatikus main
+      deployment és a fenti alapfolyamatok ellenőrzésével.
+- [ ] Nagykeró MatchMark landing page.
+- [ ] Bemutató / how-to cikk.
+
+A launch nem igényli az eventmodell vagy a Review újratervezését, indokolatlan
+session JSON schema-váltást, video uploadot, backendarchitektúrát vagy authenticationt.
 
 ### Lényeges megvalósítási döntések
 
