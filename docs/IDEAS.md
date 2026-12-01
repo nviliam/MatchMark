@@ -16,13 +16,14 @@ screenshotokkal támogatott How to use elkészült. A jelenlegi felületet a fel
 manuálisan is ellenőrizte. A korábbi szekciók tesztszámai történeti ellenőrzéseket
 jelölnek; az akkori release teljes ellenőrzése 98 tesztből állt.
 Azóta a kézi JSON export/import és videó-újracsatolás is elkészült (11. pont).
-Automatikus sessionmentés és refresh recovery továbbra sincs; export nélkül a
-runtime eventek és játékosmódosítások elvesznek. A shortcutkiosztás automatikusan megmarad.
+Az IndexedDB autosave/recovery azóta implementálva lett (Phase 4, 11.1);
+a kézi JSON export továbbra is hordozható backup. A shortcutkiosztás localStorage-ban marad meg.
 
-## Aktuális állapot – 2026. november 29.
+## Aktuális állapot – 2026. december 1.
 
-A `develop` jelenlegi kódja alapján a persistence Phase 1–3 elkészült;
-az IndexedDB autosave/recovery és az EN/HU UI még tervezett. Az alábbi refaktor-
+A `develop` munkapéldányában a persistence Phase 1–4 implementálva, code-level
+ellenőrzéssel; a valódi böngészős recovery QA még hátravan. Az EN/HU UI továbbra is
+tervezett. A Phase 4 nem commitolt vagy kiadott release. Az alábbi refaktor-
 és kiadási eredmények a november 13-i történeti ellenőrzést dokumentálják.
 
 **Állapot: clean-code / robustness refaktor és dokumentáció elkészült, mainre kiadva.**
@@ -110,8 +111,8 @@ Unknown player fallback, szűrt Review és a tagging workflow megmaradt.
   reattach match/mismatch és retry, panel/Review regressziók, valamint keskeny viewportok.
   A sikeres importpróba nem helyettesíti ezeket az ellenőrzéseket.
 
-**Következő termékprioritások:** Phase 4 IndexedDB autosave/recovery, majd EN/HU UI
-a Nagykeró publikus beta előtt. A kézi session export/import/
+**Következő termékprioritások:** Phase 4 manuális browser QA, majd EN/HU UI
+a Nagykeró publikus beta előtt. Az autosave/recovery implementálva; a kézi session export/import/
 reattach már kész alap; a saved analyses könyvtár, summaries/CSV, Review shortcutok
 és lead-in settings továbbra is tervezettek. Újabb általános React-refaktor nem önálló cél.
 
@@ -220,7 +221,7 @@ szimulált komponensellenőrzése sikeres. A valódi böngészős ellenőrzés m
 
 **Állapot: elkészült.** Az event automatikus véglegesítése és az időzített
 visszajelzés nem cél; az alábbi működés a 3. feladattal elkészült.
-A már committed sessionadatok tervezett háttérmentése ettől külön feladat (11.1).
+A már committed sessionadatok háttérmentése ettől külön funkció (11.1, Phase 4 implementálva).
 
 - [x] A Player kiválasztása után külön Save gomb mentse a validált eseményt.
 - [x] A form submit és a Ctrl+Enter / Cmd+Enter ugyanazt az `EventForm.saveEvent`
@@ -736,7 +737,8 @@ az eventtípusok későbbi módosítása és migrációja továbbra is külön r
 **Állapot: részben elkészült.** A 7.1 Add Player / editable roster foundation,
 7.2 Edit Player és 7.3 Delete Player elkészült, szimulált működési ellenőrzéssel.
 A runtime roster egyetlen React state-ben él; a kézi JSON mentés/visszatöltés
-már kész (11.1), az automatikus megőrzés és az active/inactive modell későbbi feladat.
+már kész (11.1), az automatikus megőrzés Phase 4-ben implementálva;
+az active/inactive modell továbbra is későbbi feladat.
 
 - [x] A felhasználó vehessen fel új játékost.
 - [x] Új játékosnál legalább név legyen megadható.
@@ -757,7 +759,7 @@ már kész (11.1), az automatikus megőrzés és az active/inactive modell kés�
 - [ ] A roster struktúrája később backendből is betölthető legyen az UI jelentős
       átírása nélkül.
 - [ ] Később megfontolható active/inactive player státusz a hard delete helyett.
-- [ ] A runtime roster maradjon meg oldalfrissítés után (külön persistence-fejlesztés).
+- [x] A committed roster visszaállítható oldalfrissítés után (11.1, IndexedDB recovery).
 
 #### 7.1 Add Player / editable roster foundation
 
@@ -1093,15 +1095,14 @@ a most kibővített panelre.
       nem duplikálja a mappinget. A help szövegében nincs régi Settings-hivatkozás.
 - [x] Ctrl+Enter (Windows/Linux) és Cmd+Enter (macOS): Save current event;
       a leírás jelzi, hogy csak a menthető végső lépésben használható.
-- [x] Az autosave figyelmeztetés kizárólag a Session blokkon belül jelenik meg:
-      „MatchMark does not save sessions automatically yet. Export your session before
-      closing or refreshing the page.” A külön Important blokk megszűnt.
-      Automatikus sessionmentés továbbra sincs; a későbbi folytatás alapja a kézi
-      JSON export/import és az eredeti helyi videó újracsatolása.
+- [x] A Session blokk ismerteti a helyi automatikus recoveryt, a hordozható JSON
+      backupot és a recovery utáni manuális videó-újracsatolást. A korábbi
+      „does not save sessions automatically yet” figyelmeztetést a Phase 4 leváltotta.
+      A külön Important blokk továbbra sincs jelen.
 - [x] A tartalmi bővítés nem változtatta meg a help Close/Escape/fókuszkezelését,
       a session-, Players-, shortcut-, reattach- vagy Review-logikát.
 
-Aktuális ellenőrzés: **164/164 automatizált teszt sikeres**, lint, build és külön
+Történeti help-ellenőrzés: **164/164 automatizált teszt sikeres**, lint, build és külön
 strict TypeScript-ellenőrzés sikeres. A help tesztjei lefedik a hét blokk sorrendjét,
 a Players-leírást, mind a hat képet és fallbackjüket, a Sessionben szereplő egyetlen
 autosave warningot, az Important és régi Settings-hivatkozás hiányát, a shortcutokat,
@@ -1127,16 +1128,17 @@ tesztszám a történeti v1 release-hez tartozik.
 
 ### 11. Tartós adatmentés – local-first alap, opcionális backend
 
-**Állapot: részben elkészült – Phase 1, Phase 2 és Phase 3 implementálva.**
+**Állapot: Phase 1–4 implementálva; Phase 4 manuális browser QA még hátravan.**
 A Session panel Export session gombja a mentett eventeket és az aktuális rostert
 verziózott JSON-fájlként tölti le, üres eseménylistával is. Az Import session
 runtime validáció és explicit megerősítés után teljes sessioncserét végez;
-refresh után a runtime adatok továbbra is elvesznek. Exit/Resume csak az aktuális oldal memóriáját őrzi meg.
+refresh után az IndexedDB recovery explicit visszaállítást kínál. Exit/Resume a
+draftot és playback positiont csak az aktuális oldal memóriájában őrzi meg.
 A meglévő localStorage kizárólag az event shortcutokat tárolja.
 
 Az elemzői menü sorrendje: Events → Players → Shortcuts → Session. A korábbi közös
 Settings helyett a `ShortcutsPanel` kezeli a billentyűk szerkesztését és resetjét,
-a `SessionPanel` pedig az Export session / Import session műveleteket. A két panel
+a `SessionPanel` pedig az Autosave státuszt és Export session / Import session műveleteket. A két panel
 kölcsönösen kizárja egymást; az Escape prioritása és a nyitógombra visszatérő fókusz megmaradt.
 
 #### 11.1 Helyi session- és rostermentés – első prioritás
@@ -1149,8 +1151,8 @@ kölcsönösen kizárja egymást; az Escape prioritása és a nyitógombra vissz
       A Session panelből és videó nélküli kezdőnézetből is elérhető. Hibánál és Cancelnél
       a jelenlegi munka érintetlen marad; megerősítés után a régi videót lecsatoljuk.
 - [x] Phase 3 – video re-attachment, metadata mismatch warning és importált session folytatása.
-- [ ] Phase 4 – IndexedDB autosave + recovery: a következő fejlesztési fázis,
-      publikus beta előtti prioritás; részletes scope alább.
+- [x] Phase 4 – IndexedDB autosave + recovery implementálva, automatizált
+      code-level ellenőrzéssel; manuális browser QA külön hátralévő feladat.
 - [x] A helyi videó újracsatolása fájlválasztással; név, méret és időtartam alapján
       eltérésjelzés. A videót és a futásidejű blob URL-t nem mentjük a sessionfájlba.
 - [x] Importvalidáció és `schemaVersion`; hibás vagy nem támogatott fájl ne írja felül
@@ -1169,7 +1171,7 @@ a fájl azonosságát. Sikertelen import vagy recovery hagyja meg az aktuális m
 
 **Fontos:** az event továbbra is explicit Save / Ctrl+Enter / Cmd+Enter művelettel
 kerül a mentett események közé. A session háttérmentése nem véglegesíthet félkész draftot.
-A tervezett IndexedDB autosave kényelmes, ugyanazon böngészőben használható recovery;
+Az IndexedDB autosave kényelmes, ugyanazon böngészőben/profilban/origin alatt használható recovery;
 a JSON export továbbra is hordozható, kézi biztonsági másolat. Eltérő célt szolgálnak,
 egyik sem váltja ki a másikat; az IndexedDB nem garantált archív tárhely.
 A CSV külön elemzési kimenet, nem a sessionformátum helyettesítője.
@@ -1259,11 +1261,12 @@ a böngészős vizuális ellenőrzést nem helyettesítik.
   az aktív URL-t a workspace külön `useVideoSource` példánya birtokolja és takarítja.
   A probe URL nem kerül át az aktív példányhoz. Újracsatolt videó lejátszási
   hibája megőrzi a sessiont és újracsatolást enged.
-- A How to use jelzi az export → import → eredeti videó újracsatolás folyamatot,
-  és továbbra is az automatikus mentés hiányára figyelmeztet.
+- A Phase 3 idején a How to use az export → import → eredeti videó újracsatolás
+  folyamatot és az akkori automatikus mentés hiányát jelezte; a Phase 4 ezt frissítette.
 
-IndexedDB autosave/recovery, saved analyses lista, backend/account/sync továbbra is
-tervezett; a Phase 3 nem adott új dependency-t, és nem változtatta meg a Review vagy player CRUD logikát.
+A Phase 3 idején az IndexedDB autosave/recovery még tervezett volt (azóta Phase 4-ben
+implementálva); saved analyses lista, backend/account/sync továbbra is tervezett.
+A Phase 3 nem adott új dependency-t, és nem változtatta meg a Review vagy player CRUD logikát.
 
 Phase 3 ellenőrzés: **121/121 automatizált teszt sikeres**, lint és build sikeres.
 Az új tesztek lefedik a metadataegyezést/eltérést és null értékeket, a 0,5 s-os
@@ -1272,40 +1275,64 @@ candidate és aktív URL-ek felszabadítását, illetve az export → import →
 tagging/Review/player CRUD integrációt. A média-/komponensellenőrzések szimuláltak;
 a valódi böngészős, helyi videófájlos ellenőrzés még hátravan.
 
-**Phase 4 – IndexedDB autosave + recovery (tervezett, következő fázis):**
+**Phase 4 – IndexedDB autosave + recovery (implementálva, 2026. december 1.):**
 
 A cél, hogy ne kelljen minden változtatás után JSON-t exportálni: a committed
 eventek és roster-változtatások ugyanabban a böngészőben automatikusan megmaradjanak,
 és refresh vagy böngészőbezárás után felajánlható legyen a session visszaállítása.
 
-- [ ] Autosave kizárólag committed session data alapján: saved events, players/roster,
+- [x] Autosave kizárólag committed session data alapján: saved events, players/roster,
       `nextPlayerId`, `nextEventId`, match/session metadata, video metadata és a
       visszaállításhoz szükséges stabil adatok. A meglévő verziózott session-
       adatszerződésre épüljön, indokolatlan JSON-schema-módosítás nélkül.
-- [ ] Kizárt adatok: félkész EventForm draft, pending event, filter state, Review index,
+- [x] Kizárt adatok: félkész EventForm draft, pending event, filter state, Review index,
       overlay state, modal state, playback position, Blob/Object URL és a videófájl.
       A videó a felhasználó gépén marad; nem kerül adatbázisba vagy feltöltésre.
-- [ ] Az event csak explicit Save / Ctrl+Enter / Cmd+Enter után váljon mentett
+- [x] Az event csak explicit Save / Ctrl+Enter / Cmd+Enter után váljon mentett
       eseménnyé. Az autosave nem véglegesíthet draftot vagy félkész szerkesztést.
-- [ ] Induláskor recovery check; találat esetén egyértelmű `Recover session` /
+- [x] Induláskor recovery check; találat esetén egyértelmű `Recover session` /
       `Start fresh` választás. Ne legyen automatikus, csendes session restore.
       A választás előtt a friss kezdeti state ne írja felül a recovery adatot;
       Start fresh esetén a korábbi recovery tudatosan eldobható.
-- [ ] Recovery után events + roster + session data visszaállítása, majd manuális
+- [x] Recovery után events + roster + session data visszaállítása, majd manuális
       `Reattach video` az eredeti helyi fájlra; ezután `Continue analysis`.
       A meglévő metadata comparison és mismatch warning használható; videó és
       playback position nem áll vissza automatikusan.
-- [ ] Visszaállítás előtt ugyanaz a runtime session validator (`validateSession`,
+- [x] Visszaállítás előtt ugyanaz a runtime session validator (`validateSession`,
       `src/utils/sessionImport.ts`) ellenőrizze az adatot, mint JSON importnál.
       Hibás vagy inkompatibilis recovery ne módosítsa az aktuális runtime state-et.
-- [ ] IndexedDB hiba esetén az alkalmazás maradjon teljesen használható;
+- [x] IndexedDB hiba esetén az alkalmazás maradjon teljesen használható;
       az `Export session` továbbra is kézi biztonsági mentési lehetőség.
-- [ ] A Session panel látható státuszai például: `Checking...`, `Saving...`,
+- [x] A Session panel státuszai: `Checking...`, `Ready for local recovery`, `Saving...`,
       `Saved locally`, `Autosave unavailable`. Nem elérhető autosave esetén:
-      `Use Export session to create a manual backup.` Ezek is az i18n scope részei.
-- [ ] Első verzió: egyetlen aktuális recovery session. Multi-session library,
+      `Use Export session to create a manual backup.` Ezek fordítása még az i18n scope része.
+- [x] Első verzió: egyetlen aktuális recovery session. Multi-session library,
       Saved Analyses lista és session history külön jövőbeli saved-analysis
       management funkció; cloud sync, account és backend sem része a Phase 4-nek.
+
+- [x] Verziózott envelope: `storageVersion: 1`, ISO `savedAt`, canonical `MatchMarkSession`;
+      a domain `schemaVersion` változatlanul 1. Natív adapter: `src/utils/indexedDbRecovery.ts`;
+      database `MatchMark` v1 → object store `recovery` → key `current-session`.
+- [x] Bootstrap kapu: az üres landing nem mentődik; valid/invalid recovery döntésig
+      nincs autosave. Hibás rekordot csak explicit discard töröl; Start fresh inline
+      megerősítést kér, Escape nem töröl. Clear befejezéséig a kapu zárva marad.
+- [x] Közös Promise queue a load/save/clear műveletekre; revision/lifecycle guardok.
+      A recovery `savedAt` az autosave státusz ideje; `exportedAt` a snapshothoz
+      készül a meglévő séma miatt, kézi exportnál az export ideje kerül bele.
+- [x] How to Use Session blokk frissítve: helyi recovery, hordozható JSON backup,
+      manuális video reattachment. A videófájl és minden transient UI-state kizárt.
+- Korlátok: same-browser/profile/origin, storage eviction lehetséges; több tabnál
+  last writer wins, nincs cross-tab sync. Async write commit előtt bezárt oldalnál
+  a legutolsó változás még elveszhet; az IndexedDB nem archívum.
+- Ellenőrzés: baseline **170/170**, Phase 4 után **193/193** automatizált teszt;
+  lint, build és külön strict TypeScript check sikeres. In-memory storage orchestration,
+  kontrollált adapter eventek és komponensintegráció; nem valódi browser IndexedDB/E2E.
+- [ ] Manuális browser QA: refresh/reopen → Recover/Start fresh/Keep recovery,
+      invalid discard, reattach/mismatch/Choose another, JSON backup storage hiba mellett,
+      keyboard Tab/Escape, fókusz és keskeny viewport. Böngésző nem volt elérhető.
+- [ ] `session.png needs to be recaptured manually`: a Session panel Autosave
+      blokkja, `Saved locally at …` státusszal az Export/Import gombok felett.
+      Az image asset ebben a fázisban nem változott.
 
 #### 11.2 Backend / account / sync – későbbi, opcionális irány
 
@@ -1340,7 +1367,7 @@ P0: a munka megőrzése; P1: következő hasznos bővítések; P2: közepes, ké
 | #   | Fejlesztési irány                                 | Lényeg                                                            | Prioritás |
 | --- | ------------------------------------------------- | ----------------------------------------------------------------- | --------- |
 | 1   | Session JSON save/load + videó újracsatolás – elkészült | Meglévő alap; roundtrip/allocator javítás kész, 11.1 pont     | Kész      |
-| 2   | IndexedDB autosave + recovery                     | A már mentett munka folytatható refresh után                      | P0        |
+| 2   | IndexedDB autosave + recovery – implementálva       | Code-level kész; manuális browser QA hátravan, 11.1               | QA / P0   |
 | 2a  | EN/HU bilingual UI                               | Phase 4 után, publikus beta előtt; scope: 10.1                    | P0        |
 | 3   | Roster active/inactive bővítés                    | A rostermentés már P0; itt a használt játékosok archiválása a cél | P1        |
 | 4   | Event/player/outcome summary + CSV                | Egyszerű, kattintható összesítések és export                      | P1        |
@@ -1357,7 +1384,7 @@ Tervezett útvonal: `nagykero.wordpress.hu` → MatchMark bemutató oldal / cikk
 Vercel production alkalmazás. Local-first, ingyenes public beta; nem enterprise
 production ígéret. A videó helyben marad, videófeltöltés és backend nem szükséges.
 
-- [ ] IndexedDB autosave/recovery (Phase 4, 11.1).
+- [x] IndexedDB autosave/recovery implementáció (Phase 4, 11.1); browser QA külön checklistpont.
 - [ ] EN/HU bilingual UI (10.1).
 - [ ] Teljes manuális browser smoke test: tagging/explicit Save, roster, Review,
       JSON roundtrip, recovery/Start fresh, reattach, nyelvváltás, hibák és fókusz.

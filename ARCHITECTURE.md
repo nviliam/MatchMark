@@ -22,6 +22,8 @@ App (analysis visibility, persisted shortcut configuration)
     ├── useMatchSession
     ├── useVideoSource (active source)
     ├── useAnalysisShortcuts
+    ├── useSessionRecovery → RecoveryStore → native IndexedDB
+    ├── SessionRecoveryPrompt (startup gate)
     ├── VideoPicker
     │   ├── HowToUse → HowToUsePanel
     │   ├── SessionImport
@@ -30,11 +32,12 @@ App (analysis visibility, persisted shortcut configuration)
     ├── EventForm / SavedEventSummary / DeleteEventConfirmation
     ├── EventsPanel → EventList
     ├── PlayersPanel
-    ├── ShortcutSettings → SessionImport
+    ├── ShortcutsPanel
+    ├── SessionPanel → SessionImport
     └── ReviewControls
 ```
 
-These are conditional UI branches, not simultaneously visible screens. `ShortcutSettings` is the Settings panel; there is no separate `Settings` component. Pure modules in `src/utils/` handle event construction, filtering, roster validation, session serialization/import and video comparison. Configuration lives in `src/config/`.
+These are conditional UI branches, not simultaneously visible screens. Shortcuts and Session have separate panels. Pure modules in `src/utils/` handle event construction, filtering, roster validation, session serialization/import and video comparison; `indexedDbRecovery.ts` contains the storage boundary. Configuration lives in `src/config/`.
 
 ## Core Domain Model
 
@@ -51,6 +54,7 @@ The 15 types are Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chan
 | [App](src/App.tsx) | Analysis visibility and shortcut configuration; loads/persists shortcuts through validated localStorage helpers. |
 | [useMatchSession](src/hooks/useMatchSession.ts) | Players and saved events in state; allocator counters, creation timestamp and match metadata in refs. Exposes validated CRUD, imported-session application, resets and snapshot inputs. |
 | [useVideoSource](src/hooks/useVideoSource.ts) | Active/candidate files, URLs, metadata, readiness and expected imported video metadata. Owns allocation, detach, retry and resource cleanup. |
+| [useSessionRecovery](src/hooks/useSessionRecovery.ts) | Bootstrap/recovery gate, validated candidate, autosave status and timestamp, ordered writes and explicit discard. No domain or video resource ownership. |
 | [useAnalysisShortcuts](src/hooks/useAnalysisShortcuts.ts) | Event-tagging and Quick Seek listener lifecycle with independent enablement rules and input/modifier guards. |
 | [VideoPlayer](src/components/VideoPlayer.tsx) | Video element ref, event draft/edit identity, filters, Review index, overlay/delete state, Exit/Resume position, errors, focus and import/export/reattach coordination. |
 | Child components | Local form fields, shortcut capture, import confirmation and candidate-probe presentation state. |
@@ -93,7 +97,48 @@ The confirmed import handler detaches video and applies domain data in one synch
 
 [Session schema v1](src/types/session.ts) contains creation/export timestamps, match metadata, video filename/size/duration, players, saved events and both next-ID counters. It excludes video bytes, Object URLs, drafts, playback position, filters and shortcut settings.
 
-[createSessionSnapshot](src/utils/session.ts) is a pure helper. Downloading uses a separate temporary JSON Blob URL owned by `downloadSession`, released after a delay to allow download consumption. There is no analysis autosave; only shortcut preferences persist automatically in localStorage.
+[createSessionSnapshot](src/utils/session.ts) is a pure helper used by both JSON export and local recovery. Downloading uses a separate temporary JSON Blob URL owned by `downloadSession`, released after a delay to allow download consumption. Shortcut preferences remain in localStorage.
+
+### IndexedDB recovery boundary
+
+[indexedDbRecovery.ts](src/utils/indexedDbRecovery.ts) exposes `RecoveryStore.load/save/clear` and a native IndexedDB adapter without added dependencies. Database **MatchMark**, database version **1**, object store **recovery**, key **current-session** contain one record:
+
+```ts
+{ storageVersion: 1, savedAt: string, session: MatchMarkSession }
+```
+
+`storageVersion` versions the recovery envelope, separately from domain `session.schemaVersion`, which remains **1**. The envelope validates its ISO `savedAt` and delegates the entire session to the existing `validateSession`, including historical player references and allocator constraints. Unknown properties are discarded. No second domain schema or validator exists.
+
+The adapter opens/closes per operation, creates the object store on upgrade, resolves writes only on transaction completion and rejects open/blocked/request/transaction/abort failures. Version changes close the connection and reject an in-flight operation; late connections after a failed open are closed. UI/domain code never uses transactions directly.
+
+### Bootstrap and write ordering
+
+```text
+checking (autosave blocked)
+  → no record → resolved
+  → valid record → Recover session / Start fresh
+  → invalid record → recovery error / explicit discard
+  → storage failure → unavailable (normal app remains usable)
+Recover → existing confirmed-import application → waiting for reattach → resolved
+Start fresh → inline confirmation → ordered clear completes → resolved
+clear failure → unavailable (no subsequent autosave overwrites the uncleared record)
+```
+
+Initial empty state cannot write during checking or a pending decision. A fresh landing has neither a session creation time nor session video metadata, so its snapshot is `null` and never creates recovery. Selecting a valid new video, importing or recovering establishes a recoverable session, even before reattachment or with no events.
+
+`VideoPlayer` memoizes a canonical `MatchMarkSession` from committed events/players, allocator values, creation/match metadata and scalar video metadata. The source hook keeps `sessionVideo` separate from disposable resources, retaining metadata when normal playback failure clears event history. Only accepted reattachment changes it; candidate probes cannot write recovery.
+
+`useSessionRecovery` saves after persistent content changes, without a debounce or unload handler. Drafts, unsaved edits, filters, Review, panels, focus, playback and Exit/Resume UI state do not trigger writes. Autosave never commits an event: Save / Ctrl+Enter / Cmd+Enter remain the only event-save actions. Normal video selection still allocates its Object URL before resetting session data; preparation failure leaves runtime and recovery untouched. Confirmed JSON import becomes the current recovery copy; invalid/cancelled imports do not change it.
+
+`orderRecoveryStore` shares a Promise queue for load/save/clear, including across effect replay/remounts of the same store. Save B starts after A completes; clear cannot be overtaken by an older queued save. Revision checks prevent stale completions from reporting Saved for newer work. Lifecycle generations ignore UI updates after cleanup. A storage error disables further autosave scheduling for that mount without interrupting analysis, JSON import/export or reattachment.
+
+Recovery `savedAt` is the autosave status timestamp. The unchanged schema also requires `exportedAt`: recovery snapshots set it when persistent content changes, solely for schema compatibility. A manual JSON download sets `exportedAt` to that export's time. Neither timestamp is an effect dependency, so status/UI rerenders cannot create a save loop.
+
+### Recovery UX and limits
+
+The startup prompt is a named native modal, focuses Recover session (or the invalid-record action), and prevents Escape from deleting data or dismissing the decision. Start fresh requires inline confirmation with initial focus on Keep recovery. After resolution, focus moves to the landing/reattachment section. SessionPanel announces Saving / Saved locally and failures through a polite status region, without toasts or timers.
+
+The video File, Blob, binary, filesystem path and Object URL are never persisted. Recovery uses the same manual reattachment, metadata comparison and mismatch acceptance as JSON import. JSON export remains the portable manual backup; IndexedDB offers convenient same-browser/profile/origin recovery and can be evicted. There is no multi-session library or cloud sync. Concurrent tabs follow **last writer wins** without cross-tab coordination. An abrupt close before an asynchronous write commits can lose the latest change; this is not permanent archive storage.
 
 ## Import Validation Boundary
 
@@ -149,9 +194,11 @@ The Node.js test runner covers pure utilities and domain/hook operations, sessio
 
 The [custom harness](tests/helpers/componentHarness.mjs) simulates hooks, effects, handlers and media; it does not render a browser DOM. It cannot establish native dialog focus containment, real Tab order, screen-reader announcements, codec playback or responsive appearance. Those need browser verification. Standard checks are `npm test`, `npm run lint` and `npm run build`; the build includes TypeScript checking.
 
+Recovery tests separate envelope/queue orchestration with an in-memory `RecoveryStore`, adapter transaction-event tests, and workspace integration through the harness. They do not prove actual IndexedDB durability, quota/eviction behavior or native startup dialog focus. Manual checks still required: fresh landing/reload without a spurious recovery, committed CRUD → reload → Recover → original video reattachment, Start fresh/Keep recovery, invalid-record discard, failed storage with JSON backup, mismatch/Choose another, Tab/Escape, and narrow viewports. `session.png needs to be recaptured manually` with the Session panel's new Autosave block (Saved locally time above Export/Import); no image asset was changed.
+
 ## Current Architectural Limitations
 
-- No analysis autosave/IndexedDB recovery, backend, accounts or cloud sync.
+- Local recovery is a single same-browser/profile/origin slot, subject to eviction and last writer wins between tabs; no backend, accounts or cloud sync.
 - Imported sessions require manual video reattachment; metadata matching is heuristic, not cryptographic identity.
 - No true browser E2E suite; focus, media and visual integration need manual checks.
 - `VideoPlayer` still coordinates playback, Review, drafts, overlays and focus. The extracted hooks narrow ownership without removing that remaining UI coupling.

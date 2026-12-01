@@ -218,6 +218,15 @@
 }
 
 /* Shortcut editing is an overlay: only its list scrolls, never the cockpit. */
+.session-autosave {
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+}
+.session-autosave h3 {
+  font-size: inherit;
+  margin: 0 0 4px;
+}
+
 :is(.shortcuts-panel-hint, .session-panel-hint) {
   padding: 8px 10px;
   font-size: 0.75rem;

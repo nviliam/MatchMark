@@ -20,6 +20,7 @@ After more than a decade working in football scouting and video analysis, I want
 - **Keyboard controls:** configurable event shortcuts, saved in localStorage; Quick Seek moves by 1.2, 1.5 or 2 seconds using physical `2`/`3`/`4` keys. Hold Shift to move backward. Ctrl+Enter / Cmd+Enter saves a completed event form.
 - **Filtering and Review:** combine event-type and player filters, seek to exact event timestamps, or use Previous/Next in Review with a three-second lead-in.
 - **Portable sessions:** versioned JSON export/import, runtime validation and video reattachment with filename, size and duration comparison plus mismatch warnings.
+- **Automatic local recovery:** IndexedDB keeps one recovery copy of committed analysis data. On return, choose Recover session or explicitly discard it and start fresh.
 - **Accessibility:** native import/help dialogs, explicit focus transitions, named controls and field-linked validation messages.
 
 **Event types:** Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chance, Goalkeeper, Custom, Tackle, Interception, Clearance, Ball Recovery and Aerial Duel.
@@ -29,12 +30,14 @@ All types require a player except Custom, which allows an unassigned note. Event
 ## Session Workflow
 
 1. Choose a local video, tag events and manage the roster.
-2. Select **Session → Export session** before closing the browser.
-3. Later, use **Import session** and confirm replacement of the current analysis.
+2. Check **Session → Autosave** for local saving status. Use **Export session** for a portable manual backup.
+3. On return in the same browser profile and origin, choose **Recover session**, or use **Import session** to load an exported JSON and confirm replacement of the current analysis.
 4. Choose **Reattach video** and select the original local file.
 5. Review the comparison, then select **Continue analysis** or explicitly accept a mismatch with **Use this video anyway**.
 
 The JSON contains saved events, players, video metadata and ID allocators, **not the video itself**. Metadata comparison is a matching hint, not proof of file identity. Reattachment preserves the imported analysis data.
+
+Recovery saves the same committed data, never drafts, unsaved edits or playback position. Start fresh asks for confirmation before deleting the local recovery copy. If autosave is unavailable, analysis and JSON export/import remain usable.
 
 ## Tech Stack
 
@@ -43,20 +46,21 @@ The JSON contains saved events, players, video metadata and ID allocators, **not
 | UI | React 19, TypeScript 6 in strict mode |
 | Tooling | Vite 8, Oxlint |
 | Styling | Plain CSS, custom properties and responsive media queries |
-| Browser APIs | File API, HTML video, Blob/Object URLs, native dialog, localStorage |
+| Browser APIs | File API, HTML video, Blob/Object URLs, native dialog, localStorage, IndexedDB |
 | Tests | Node.js built-in test runner and a custom component-handler harness |
 
-No backend, database or external state-management library is required.
+No backend, server database or external state-management library is required.
 
 ## Architecture
 
-[VideoPlayer](src/components/VideoPlayer.tsx) coordinates the workflow and connects three focused hooks to presentation components:
+[VideoPlayer](src/components/VideoPlayer.tsx) coordinates the workflow and connects focused hooks to presentation components:
 
 | Boundary | Responsibility |
 | --- | --- |
 | [useMatchSession](src/hooks/useMatchSession.ts) | Events, roster, CRUD, monotonic ID allocation and imported domain data |
 | [useVideoSource](src/hooks/useVideoSource.ts) | Local files, active/probe Object URL ownership, metadata and cleanup |
 | [useAnalysisShortcuts](src/hooks/useAnalysisShortcuts.ts) | Global event-tagging and Quick Seek listeners with separate enablement rules |
+| [useSessionRecovery](src/hooks/useSessionRecovery.ts) | Recovery bootstrap, explicit user decision and ordered autosave through an isolated storage adapter |
 | [Components](src/components/) | VideoPicker, event forms, panels and Review controls |
 | [Pure utilities](src/utils/) | Validation, filtering, session snapshots/serialization and video comparison |
 
@@ -80,7 +84,7 @@ The build includes TypeScript checking. Component tests simulate hooks and media
 
 The selected video stays on your device. MatchMark plays it through a browser Object URL and does not upload it to a backend. Session JSON stores analysis data and video metadata, not video bytes or reusable blob URLs.
 
-Only event-shortcut settings persist automatically in localStorage. Keep exported session files to retain your analysis between browser sessions.
+Event-shortcut settings persist in localStorage; committed sessions autosave to IndexedDB in the same browser, profile and origin. The video itself, File/Blob objects, paths and Object URLs are never stored. Browser storage can be cleared or evicted and is not an archive; keep JSON exports as portable backups. There is no backend or cloud sync.
 
 ## Screenshots
 
@@ -109,7 +113,7 @@ Open the local URL printed by Vite and select your video. On PowerShell, use `np
 
 ## Current Limitations
 
-- No analysis autosave or refresh recovery. Export saved work before refreshing or closing the page; drafts and playback position are not included in the JSON.
+- Local recovery is one current session, not a saved-analysis library. Concurrent tabs use last writer wins; saving is asynchronous, so the latest change may be lost if the page closes before its write completes. Drafts and playback position are not persisted.
 - No accounts, backend or cloud sync. Imported sessions require manual video reattachment, and metadata matching is not cryptographic verification.
 - Selecting another video through the normal picker starts fresh event history while retaining the roster.
 - No rendered video clips, statistics dashboard or automatic event detection.
@@ -118,7 +122,8 @@ Open the local URL printed by Vite and select your video. On PowerShell, use `np
 
 Planned directions from [development ideas](docs/IDEAS.md):
 
-- IndexedDB autosave and recovery.
+- Manual browser verification of IndexedDB recovery and the startup dialog.
+- EN/HU bilingual UI.
 - A library of saved analyses.
 - Event/player/outcome summaries and CSV export.
 - Review shortcuts and configurable lead-in time.

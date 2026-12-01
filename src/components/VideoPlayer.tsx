@@ -20,6 +20,9 @@ import type { EventShortcuts } from "../config/eventShortcuts";
 import VideoPicker from "./VideoPicker";
 import { createSessionSnapshot, downloadSession } from "../utils/session";
 import type { MatchMarkSession, SessionVideoMetadata } from "../types/session";
+import { useSessionRecovery } from "../hooks/useSessionRecovery";
+import type { RecoveryStore } from "../utils/indexedDbRecovery";
+import SessionRecoveryPrompt from "./SessionRecoveryPrompt";
 
 type EventDraft = PendingEvent & (
   | { mode: "create" }
@@ -31,9 +34,10 @@ type Props = {
   onEventShortcutsChange: (shortcuts: EventShortcuts) => void;
   isAnalysisActive: boolean;
   onAnalysisActiveChange: (active: boolean) => void;
+  recoveryStore?: RecoveryStore | null;
 };
 
-function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts, onEventShortcutsChange }: Props) {
+function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts, onEventShortcutsChange, recoveryStore }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const session = useMatchSession();
   const { events, players } = session;
@@ -42,6 +46,14 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   const videoUrl = source.active?.url ?? null;
   const videoName = source.active?.metadata.fileName ?? "";
   const isVideoReady = source.active?.ready ?? false;
+  const { createdAt, nextPlayerId, nextEventId, match } = session.getSessionData();
+  const { fileName, fileSize, duration } = source.sessionVideo ?? {};
+  // Empty landing has no creation time/video metadata and is never recoverable.
+  // Only persistent content is a dependency; UI renders and playback cannot save.
+  const snapshot = useMemo(() => createdAt && fileName !== undefined ? createSessionSnapshot({
+    events, players, createdAt, nextPlayerId, nextEventId, match,
+    video: { fileName, fileSize: fileSize ?? null, duration: duration ?? null }, exportedAt: new Date().toISOString(),
+  }) : null, [events, players, createdAt, nextPlayerId, nextEventId, match, fileName, fileSize, duration]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<EventDraft | null>(null);
   const [resumeTime, setResumeTime] = useState<number | null>(null);
@@ -138,10 +150,8 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   function handleExportSession() {
     if (!importedVideo && (eventsDisabled || !isSessionOpen)) return;
     try {
-      downloadSession(createSessionSnapshot({
-        ...session.getSessionData(), exportedAt: new Date().toISOString(),
-        video: importedVideo ?? { fileName: videoName, fileSize: source.active?.metadata.fileSize ?? null, duration: videoRef.current?.duration ?? null },
-      }));
+      if (!snapshot) return;
+      downloadSession({ ...snapshot, exportedAt: new Date().toISOString() });
       setExportError("");
     } catch {
       setExportError("Session export failed. Please try again. Your current work is unchanged.");
@@ -164,6 +174,14 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     setExportError("");
     onAnalysisActiveChange(false);
   }
+
+  const recovery = useSessionRecovery(snapshot, handleImportSession, recoveryStore);
+  const recoveryFocusRef = useRef<HTMLElement | null>(null);
+  const wasRecoveryBlocked = useRef(false);
+  useEffect(() => {
+    if (wasRecoveryBlocked.current && !recovery.blocked) recoveryFocusRef.current?.focus();
+    wasRecoveryBlocked.current = recovery.blocked;
+  }, [recovery.blocked]);
 
   function handleOpenPlayers() {
     if (eventsDisabled) return;
@@ -361,8 +379,12 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     video.focus();
   }
 
+  if (recovery.blocked) return <section className="video-player" aria-label="Session recovery">
+    <SessionRecoveryPrompt bootstrap={recovery.bootstrap} recover={recovery.recover} discard={recovery.discard} />
+  </section>;
+
   return (
-    <section className="video-player" aria-label="Video player">
+    <section ref={recoveryFocusRef} tabIndex={-1} className="video-player" aria-label="Video player">
       {!isAnalysisActive && <VideoPicker hasVideo={videoUrl !== null} videoName={videoName}
         canResume={videoUrl !== null && isVideoReady && resumeTime !== null} hasResumeTime={resumeTime !== null}
         importedVideo={importedVideo} events={events} playerCount={players.length} exportError={exportError}
@@ -418,6 +440,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
               )}
               {isSessionOpen && isAnalysisActive && (
                 <SessionPanel onExportSession={handleExportSession} exportError={exportError}
+                  autosave={recovery.autosave}
                   onImportSession={handleImportSession} onClose={handleCloseSession} />
               )}
               {isPlayersOpen && isAnalysisActive && (

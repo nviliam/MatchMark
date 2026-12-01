@@ -156,8 +156,9 @@ export default function HowToUsePanel({ onClose }: Props) {
               Reattach the original video → Continue analysis
             </p>
             <p className="how-to-use-session-warning">
-              <strong>MatchMark does not save sessions automatically yet.</strong>{" "}
-              Export your session before closing or refreshing the page.
+              MatchMark automatically keeps a local recovery copy in this browser when autosave is available.{" "}
+              Use Export session when you want a portable backup.{" "}
+              The video itself is not stored and must be reattached after recovery.
             </p>
           </div>
           <ExpandableScreenshot id="session" src={howToUseScreenshots.session}

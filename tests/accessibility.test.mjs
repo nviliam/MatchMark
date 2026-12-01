@@ -133,7 +133,7 @@ test("non-modal panels retain named close buttons, while visible Review controls
     ["EventsPanel", { ...common, totalEventCount: 0, selectedEventType: "all", selectedPlayerId: "all" }],
     ["PlayersPanel", common],
     ["ShortcutsPanel", { shortcuts: h.load("src/config/eventShortcuts.ts").DEFAULT_EVENT_SHORTCUTS, onChange() {}, onClose() {} }],
-    ["SessionPanel", { onExportSession() {}, onImportSession() {}, exportError: "", onClose() {} }],
+    ["SessionPanel", { onExportSession() {}, onImportSession() {}, exportError: "", onClose() {}, autosave: { state: "saved", savedAt: "2026-12-01T10:00:00Z" } }],
   ]) {
     const ctx = h.context(), Component = h.load(`src/components/${name}.tsx`).default;
     const tree = h.render(Component, props, ctx);

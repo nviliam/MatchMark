@@ -22,6 +22,9 @@ export function useVideoSource() {
   const [active, setActive] = useState<ActiveVideo | null>(null);
   const [candidate, setCandidate] = useState<CandidateVideo | null>(null);
   const [importedVideo, setImportedVideo] = useState<SessionVideoMetadata | null>(null);
+  // Canonical session metadata survives resource disposal/playback failure.
+  // No File or Object URL is exposed through this persistence-facing value.
+  const [sessionVideo, setSessionVideo] = useState<SessionVideoMetadata | null>(null);
   const ownedUrls = useRef(new Set<string>());
   const lifecycle = useRef<{ candidateUrl: string | null }>({ candidateUrl: null });
 
@@ -59,6 +62,7 @@ export function useVideoSource() {
     catch { return { ok: false, error: "This video could not be opened. Your current session has been kept. Please try again." }; }
     // The caller resets its workflow only after allocation succeeds, before activation.
     beforeActivate();
+    setSessionVideo(fileMetadata(file, null));
     setActive({ file, url, metadata: fileMetadata(file, null), ready: false, reattachmentMetadata: null });
     return { ok: true };
   }
@@ -67,11 +71,13 @@ export function useVideoSource() {
     let url: string;
     try { url = createUrl(file); }
     catch { return { ok: false, error: "This video could not be attached. Your imported session has been kept. Please try again." }; }
+    setSessionVideo({ ...metadata });
     setActive({ file, url, metadata: { ...metadata }, ready: false, reattachmentMetadata: { ...metadata } });
     return { ok: true };
   }
 
   function markActiveReady(duration: number | null): void {
+    setSessionVideo(current => current ? { ...current, duration } : current);
     setActive(current => current ? { ...current, ready: true, metadata: { ...current.metadata, duration } } : current);
     setImportedVideo(null);
   }
@@ -82,13 +88,17 @@ export function useVideoSource() {
 
   function detachForImport(metadata: SessionVideoMetadata): void {
     clearActiveVideo();
+    setSessionVideo({ ...metadata });
     setImportedVideo({ ...metadata });
   }
 
   function handleActiveError(): boolean {
     // Retry against the accepted probe metadata, even if active playback reports a different duration.
     const restored = importedVideo ?? active?.reattachmentMetadata ?? null;
-    if (restored) setImportedVideo(restored);
+    if (restored) {
+      setImportedVideo(restored);
+      setSessionVideo({ ...restored });
+    }
     clearActiveVideo();
     return restored !== null;
   }
@@ -121,7 +131,7 @@ export function useVideoSource() {
   }
 
   return {
-    active, candidate, importedVideo, selectNewVideo, acceptReattachment, markActiveReady,
+    active, candidate, importedVideo, sessionVideo, selectNewVideo, acceptReattachment, markActiveReady,
     clearActiveVideo, detachForImport, handleActiveError, prepareReattachment, discardCandidate,
     isCurrentCandidate, recordCandidateMetadata,
   };

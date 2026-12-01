@@ -142,7 +142,7 @@ test("help contains seven ordered sections, exact Quick Seek pairs and platform 
   h.dispose(ctx);
 });
 
-test("session guide includes its screenshot and the only autosave warning alongside JSON export/import and reattachment instructions", () => {
+test("session guide distinguishes local recovery from portable JSON backups and requires video reattachment", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const session = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-session-title")[0];
   assert(session); assert.equal(session.type, "section");
@@ -162,9 +162,9 @@ test("session guide includes its screenshot and the only autosave warning alongs
   assert.equal(nodes(session, n => n.props?.className === "how-to-use-screenshot").length, 1);
   const warning = nodes(session, n => n.props?.className === "how-to-use-session-warning")[0];
   assert(warning); assert.equal(warning.type, "p");
-  assert.equal(text(warning), "MatchMark does not save sessions automatically yet. Export your session before closing or refreshing the page.");
+  assert.equal(text(warning), "MatchMark automatically keeps a local recovery copy in this browser when autosave is available. Use Export session when you want a portable backup. The video itself is not stored and must be reattached after recovery.");
   assert.equal(nodes(tree, n => n.props?.className === "how-to-use-session-warning").length, 1);
-  assert.equal(text(tree).split("does not save sessions automatically yet").length - 1, 1);
+  assert(!text(tree).includes("does not save sessions automatically yet"));
   assert(!text(tree).includes("Settings"));
   assert(!text(tree).includes("not saved permanently yet"));
   assert(text(tree).includes("customized in Shortcuts."));
