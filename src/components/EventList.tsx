@@ -1,4 +1,5 @@
-﻿import type { Player } from "../types/player";
+import { useTranslation } from "../i18n/useTranslation";
+import type { Player } from "../types/player";
 import type { MatchEvent } from "../types/event";
 import { formatEventPlayer } from "../utils/players";
 import { formatEventDetails, formatTimestamp } from "../utils/events";
@@ -6,12 +7,13 @@ import { formatEventDetails, formatTimestamp } from "../utils/events";
 type Props = { players: readonly Player[]; events: MatchEvent[]; disabled: boolean; onSeek: (timestamp: number) => void };
 
 export default function EventList({ players, events, disabled, onSeek }: Props) {
-  if (events.length === 0) return <p className="events-empty">No events yet.</p>;
+  const { t } = useTranslation();
+  if (events.length === 0) return <p className="events-empty">{t("events.empty")}</p>;
 
   return (
-    <ul className="event-list" aria-label="Saved events">
+    <ul className="event-list" aria-label={t("events.saved")}>
       {events.map((event) => {
-        const playerLabel = formatEventPlayer(event.playerId, players);
+        const playerLabel = formatEventPlayer(event.playerId, players, t);
         return (
           <li key={event.id}>
             <button type="button" disabled={disabled} onClick={() => onSeek(event.timestamp)}>
@@ -20,7 +22,7 @@ export default function EventList({ players, events, disabled, onSeek }: Props) 
                 {playerLabel && <strong>{playerLabel}</strong>}
               </span>
               <span className="event-list-details">
-                {formatEventDetails(event)}
+                {formatEventDetails(event, t)}
               </span>
             </button>
           </li>

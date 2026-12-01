@@ -1,3 +1,5 @@
+import { diagnosticText } from "../i18n/diagnostics";
+import { useTranslation } from "../i18n/useTranslation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Player } from "../types/player";
 import type { MatchEvent } from "../types/event";
@@ -15,6 +17,7 @@ type Props = {
 };
 
 export default function PlayersPanel({ players, events, onAdd, onUpdate, onDelete, onClose }: Props) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [number, setNumber] = useState("");
   const [error, setError] = useState("");
@@ -28,6 +31,8 @@ export default function PlayersPanel({ players, events, onAdd, onUpdate, onDelet
   const cancelDeleteRef = useRef<HTMLButtonElement | null>(null);
   const numberRef = useRef<HTMLInputElement | null>(null);
   const invalidField = error ? (validatePlayerInput(name, "").ok ? "number" : "name") : null;
+  const validation = validatePlayerInput(name, number, t);
+  const displayError = error ? (validation.ok ? diagnosticText(error, t) : validation.error) : "";
 
   useEffect(() => {
     // Focus after the error description and aria-invalid state have committed.
@@ -99,53 +104,52 @@ export default function PlayersPanel({ players, events, onAdd, onUpdate, onDelet
   return (
     <section className="players-panel" id="players-panel" role="dialog" aria-labelledby="players-panel-title">
       <header className="players-panel-header">
-        <h2 id="players-panel-title">Players</h2>
-        <button ref={closeRef} className="panel-close-button" type="button" aria-label="Close players" onClick={onClose}>
+        <h2 id="players-panel-title">{t("nav.players")}</h2>
+        <button ref={closeRef} className="panel-close-button" type="button" aria-label={t("players.close")} onClick={onClose}>
           <PanelCloseIcon />
         </button>
       </header>
       <div className="players-panel-content">
         {deletingPlayerId !== null ? (
           <div className="player-delete-confirmation" role="group" aria-labelledby="player-delete-title" aria-describedby="player-delete-warning">
-            <h3 id="player-delete-title">Delete {formatPlayerLabel(deletingPlayer)}?</h3>
+            <h3 id="player-delete-title">{t("players.deleteTitle", { player: formatPlayerLabel(deletingPlayer, t) })}</h3>
             <p id="player-delete-warning">
-              {referenceCount === 0 ? "No saved events reference this player. Saved events will be kept."
-                : `${referenceCount} saved ${referenceCount === 1 ? "event references" : "events reference"} this player. Those events will be kept, but the player will appear as "Unknown player".`}
+              {referenceCount === 0 ? t("players.noReferences")
+                : t(referenceCount === 1 ? "players.referenceOne" : "players.referenceOther", { count: referenceCount })}
             </p>
             <div className="player-form-actions">
-              <button ref={cancelDeleteRef} type="button" onClick={resetForm}>Cancel</button>
-              <button className="player-delete-confirm" type="button" disabled={!deletingPlayer} onClick={handleConfirmDelete}>Delete player</button>
+              <button ref={cancelDeleteRef} type="button" onClick={resetForm}>{t("common.cancel")}</button>
+              <button className="player-delete-confirm" type="button" disabled={!deletingPlayer} onClick={handleConfirmDelete}>{t("players.delete")}</button>
             </div>
           </div>
         ) : (
-          <form className="add-player-form" aria-label={editingPlayerId === null ? "Add player" : "Edit player"} aria-describedby={error ? "add-player-error" : undefined}
+          <form className="add-player-form" aria-label={editingPlayerId === null ? t("players.add") : t("players.edit")} aria-describedby={error ? "add-player-error" : undefined}
             noValidate onSubmit={handleSubmit}>
-            <h3>{editingPlayerId === null ? "Add player" : "Edit player"}</h3>
-            <label>Name
-              <input ref={nameRef} name="playerName" value={name} required maxLength={PLAYER_NAME_MAX_LENGTH}
+            <h3>{editingPlayerId === null ? t("players.add") : t("players.edit")}</h3>
+            <label>{t("players.name")}<input ref={nameRef} name="playerName" value={name} required maxLength={PLAYER_NAME_MAX_LENGTH}
                 aria-invalid={invalidField === "name"} aria-describedby={invalidField === "name" ? "add-player-error" : undefined}
                 onChange={(event) => { setName(event.currentTarget.value); setError(""); }} />
             </label>
-            <label>Shirt number <span className="optional-field">(optional, 0–99)</span>
+            <label>{t("players.number")}{" "}<span className="optional-field">{t("players.optionalNumber")}</span>
               <input ref={numberRef} name="shirtNumber" value={number} inputMode="numeric"
                 aria-invalid={invalidField === "number"} aria-describedby={invalidField === "number" ? "add-player-error" : undefined}
                 onChange={(event) => { setNumber(event.currentTarget.value); setError(""); }} />
             </label>
-            {error && <p className="player-form-error" id="add-player-error" role="alert">{error}</p>}
+            {error && <p className="player-form-error" id="add-player-error" role="alert">{displayError}</p>}
             <div className="player-form-actions">
-              <button type="submit">{editingPlayerId === null ? "Add player" : "Save changes"}</button>
-              {editingPlayerId !== null && <button type="button" onClick={resetForm}>Cancel</button>}
+              <button type="submit">{editingPlayerId === null ? t("players.add") : t("players.saveChanges")}</button>
+              {editingPlayerId !== null && <button type="button" onClick={resetForm}>{t("common.cancel")}</button>}
             </div>
           </form>
         )}
-        {players.length === 0 ? <p className="events-empty">No players yet.</p> : (
-          <ul className="roster-list" aria-label="Current players">
+        {players.length === 0 ? <p className="events-empty">{t("players.empty")}</p> : (
+          <ul className="roster-list" aria-label={t("players.current")}>
             {players.map((player) => <li key={player.id}>
-              <span>{formatPlayerLabel(player)}</span>
-              <button type="button" className="player-edit-button" aria-label={`Edit ${formatPlayerLabel(player)}`}
-                disabled={mutationActive} onClick={() => handleEdit(player)}>Edit</button>
-              <button type="button" className="player-delete-button" aria-label={`Delete ${formatPlayerLabel(player)}`}
-                disabled={mutationActive} onClick={() => handleRequestDelete(player.id)}>Delete</button>
+              <span>{formatPlayerLabel(player, t)}</span>
+              <button type="button" className="player-edit-button" aria-label={t("players.editLabel", { player: formatPlayerLabel(player, t) })}
+                disabled={mutationActive} onClick={() => handleEdit(player)}>{t("common.edit")}</button>
+              <button type="button" className="player-delete-button" aria-label={t("players.deleteLabel", { player: formatPlayerLabel(player, t) })}
+                disabled={mutationActive} onClick={() => handleRequestDelete(player.id)}>{t("common.delete")}</button>
             </li>)}
           </ul>
         )}

@@ -1,9 +1,12 @@
+import { useTranslation } from "../i18n/useTranslation";
 import { useEffect, useRef, useState } from "react";
+import { localeFor } from "../i18n/translations";
 import type { useSessionRecovery } from "../hooks/useSessionRecovery";
 
 type Props = Pick<ReturnType<typeof useSessionRecovery>, "bootstrap" | "recover" | "discard">;
 
 export default function SessionRecoveryPrompt({ bootstrap, recover, discard }: Props) {
+  const { t, language } = useTranslation();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const safeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -20,7 +23,7 @@ export default function SessionRecoveryPrompt({ bootstrap, recover, discard }: P
     else safeButtonRef.current?.focus();
   }, [visible, confirmDiscard, bootstrap.state]);
 
-  if (!visible) return <p role="status">Checking for saved session...</p>;
+  if (!visible) return <p role="status">{t("recovery.checking")}</p>;
   const record = bootstrap.state === "available" ? bootstrap.record : null;
   const busy = bootstrap.state === "discarding";
   return <dialog ref={dialogRef} className="session-import-confirmation" aria-modal="true"
@@ -28,27 +31,26 @@ export default function SessionRecoveryPrompt({ bootstrap, recover, discard }: P
     onKeyDown={event => event.stopPropagation()}
     onCancel={event => { event.preventDefault(); event.stopPropagation(); }}>
     <h3 ref={headingRef} tabIndex={-1} id="session-recovery-title">
-      {busy ? "Discarding recovery..." : record ? "Previous session found" : "Saved session could not be restored."}
+      {busy ? t("recovery.discarding") : record ? t("recovery.found") : t("recovery.invalidTitle")}
     </h3>
     <p id="session-recovery-description">
-      {busy ? "Please wait while the local recovery copy is removed."
-        : confirmDiscard ? "Discard the saved recovery copy and start a new session? This cannot be undone."
-        : record ? "MatchMark found an automatically saved analysis. Recover it, then reattach the original video."
-        : "The local recovery data is invalid or from an unsupported version. Discard it to continue."}
+      {busy ? t("recovery.wait")
+        : confirmDiscard ? t("recovery.confirm")
+        : record ? t("recovery.description")
+        : t("recovery.invalidDescription")}
     </p>
-    {record && !confirmDiscard && <p>
-      Saved {new Date(record.savedAt).toLocaleString()}<br />
+    {record && !confirmDiscard && <p>{t("recovery.savedAt", { time: new Date(record.savedAt).toLocaleString(localeFor(language)) })}<br />
       {record.session.video.fileName}<br />
-      {record.session.events.length} saved events · {record.session.players.length} players
+      {t("recovery.counts", { events: record.session.events.length, players: record.session.players.length })}
     </p>}
     <div className="session-import-confirmation-actions">
       {!busy && (confirmDiscard ? <>
-        <button ref={safeButtonRef} type="button" autoFocus onClick={() => setConfirmDiscard(false)}>Keep recovery</button>
-        <button type="button" onClick={() => { void discard(); }}>Discard and start fresh</button>
+        <button ref={safeButtonRef} type="button" autoFocus onClick={() => setConfirmDiscard(false)}>{t("recovery.keep")}</button>
+        <button type="button" onClick={() => { void discard(); }}>{t("recovery.discardFresh")}</button>
       </> : <>
-        {record && <button ref={safeButtonRef} className="button-primary" type="button" autoFocus onClick={recover}>Recover session</button>}
+        {record && <button ref={safeButtonRef} className="button-primary" type="button" autoFocus onClick={recover}>{t("recovery.recover")}</button>}
         <button ref={record ? undefined : safeButtonRef} type="button" onClick={() => setConfirmDiscard(true)}>
-          {record ? "Start fresh" : "Discard recovery"}
+          {record ? t("recovery.startFresh") : t("recovery.discard")}
         </button>
       </>)}
     </div>

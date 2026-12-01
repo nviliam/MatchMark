@@ -14,10 +14,10 @@ const base = { id: 12, timestamp: 27.43 };
 
 test("Custom is a stable, declarative text event with optional player on the existing left rail", () => {
   assert.equal(EVENT_DEFINITIONS.custom.id, "custom");
-  assert.equal(EVENT_DEFINITIONS.custom.label, "Custom");
+  assert.equal(EVENT_DEFINITIONS.custom.labelKey, "events.custom");
   assert.equal(EVENT_DEFINITIONS.custom.rail, "left");
   assert.equal(EVENT_DEFINITIONS.custom.playerRequired, false);
-  assert.deepEqual(field, { id: "description", type: "text", label: "Description", required: true, maxLength: 160 });
+  assert.deepEqual(field, { id: "description", type: "text", labelKey: "fields.description", required: true, maxLength: 160 });
   assert.equal(CUSTOM_EVENT_DESCRIPTION_MAX_LENGTH, 160);
 });
 

@@ -1,4 +1,6 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { diagnosticText } from "../i18n/diagnostics";
+import { useTranslation } from "../i18n/useTranslation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import type { EventDetails, EventType, MatchEvent, PendingEvent } from "../types/event";
 import { DEFAULT_EVENT_FILTERS, getFilteredEvents, type EventFilters } from "../utils/eventFiltering";
 import { REVIEW_LEAD_IN_SECONDS } from "../config/review";
@@ -38,6 +40,7 @@ type Props = {
 };
 
 function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts, onEventShortcutsChange, recoveryStore }: Props) {
+  const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const session = useMatchSession();
   const { events, players } = session;
@@ -379,18 +382,18 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     video.focus();
   }
 
-  if (recovery.blocked) return <section className="video-player" aria-label="Session recovery">
+  if (recovery.blocked) return <section className="video-player" aria-label={t("recovery.group")}>
     <SessionRecoveryPrompt bootstrap={recovery.bootstrap} recover={recovery.recover} discard={recovery.discard} />
   </section>;
 
   return (
-    <section ref={recoveryFocusRef} tabIndex={-1} className="video-player" aria-label="Video player">
+    <section ref={recoveryFocusRef} tabIndex={-1} className="video-player" aria-label={t("video.group")}>
       {!isAnalysisActive && <VideoPicker hasVideo={videoUrl !== null} videoName={videoName}
         canResume={videoUrl !== null && isVideoReady && resumeTime !== null} hasResumeTime={resumeTime !== null}
-        importedVideo={importedVideo} events={events} playerCount={players.length} exportError={exportError}
+        importedVideo={importedVideo} events={events} playerCount={players.length} exportError={diagnosticText(exportError, t)}
         resumeButtonRef={resumeButtonRef} onSelectVideo={handleFileChange} onResume={handleResume}
         onImportSession={handleImportSession} onReattachVideo={handleAttachVideo} onExportSession={handleExportSession} />}
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {error && <p className="error-message" role="alert">{diagnosticText(error, t)}</p>}
       {videoUrl && (
         <>
           {/* Keep video and EventForm mounted while suspended so their state survives Exit. */}
@@ -420,9 +423,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
                 onRateChange={(event) => {
                   if (event.currentTarget.playbackRate !== 1) event.currentTarget.playbackRate = 1;
                 }}
-                controls playsInline preload="metadata" tabIndex={0} aria-label="Selected video">
-                Your browser does not support video playback.
-              </video>
+                controls playsInline preload="metadata" tabIndex={0} aria-label={t("video.selected")}>{t("video.unsupported")}</video>
               {isEventsOpen && isAnalysisActive && (
                 <EventsPanel events={filteredEvents} totalEventCount={events.length}
                   selectedEventType={filters.eventType}
@@ -439,7 +440,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
                 <ShortcutsPanel shortcuts={eventShortcuts} onChange={onEventShortcutsChange} onClose={handleCloseShortcuts} />
               )}
               {isSessionOpen && isAnalysisActive && (
-                <SessionPanel onExportSession={handleExportSession} exportError={exportError}
+                <SessionPanel onExportSession={handleExportSession} exportError={diagnosticText(exportError, t)}
                   autosave={recovery.autosave}
                   onImportSession={handleImportSession} onClose={handleCloseSession} />
               )}

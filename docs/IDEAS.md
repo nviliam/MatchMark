@@ -21,9 +21,10 @@ a kézi JSON export továbbra is hordozható backup. A shortcutkiosztás localSt
 
 ## Aktuális állapot – 2026. december 1.
 
-A `develop` munkapéldányában a persistence Phase 1–4 implementálva, code-level
-ellenőrzéssel; a valódi böngészős recovery QA még hátravan. Az EN/HU UI továbbra is
-tervezett. A Phase 4 nem commitolt vagy kiadott release. Az alábbi refaktor-
+A persistence Phase 1–4 implementálva; a Phase 4 a `0d2b898` committal mainre és
+Vercel productionbe került. Az EN/HU UI a `develop` munkapéldányában implementálva,
+code-level ellenőrzéssel, még nem commitolt vagy kiadott változásként. A teljes
+manuális browser QA továbbra is hátravan. Az alábbi refaktor-
 és kiadási eredmények a november 13-i történeti ellenőrzést dokumentálják.
 
 **Állapot: clean-code / robustness refaktor és dokumentáció elkészült, mainre kiadva.**
@@ -111,7 +112,7 @@ Unknown player fallback, szűrt Review és a tagging workflow megmaradt.
   reattach match/mismatch és retry, panel/Review regressziók, valamint keskeny viewportok.
   A sikeres importpróba nem helyettesíti ezeket az ellenőrzéseket.
 
-**Következő termékprioritások:** Phase 4 manuális browser QA, majd EN/HU UI
+**Következő termékprioritások:** Phase 4 és EN/HU UI manuális browser QA
 a Nagykeró publikus beta előtt. Az autosave/recovery implementálva; a kézi session export/import/
 reattach már kész alap; a saved analyses könyvtár, summaries/CSV, Review shortcutok
 és lead-in settings továbbra is tervezettek. Újabb általános React-refaktor nem önálló cél.
@@ -1110,21 +1111,43 @@ valamint a megnyitás/Close/Escape/focus-return működését. A komponens- és 
 szimuláltak; a böngészős manuális ellenőrzést nem helyettesítik. A korábbi 98-as
 tesztszám a történeti v1 release-hez tartozik.
 
-#### 10.1 Hungarian / English UI – tervezett
+#### 10.1 Hungarian / English UI – implementálva
 
-**Állapot: tervezett; publikus beta előtti prioritás a Phase 4 után.**
+**Állapot: implementálva a develop munkapéldányában; manuális ellenőrzés és kiadás még hátravan.**
 
-- [ ] `EN | HU` nyelvváltó; English az alapértelmezett, teljes Hungarian UI-fordítással.
-- [ ] A kiválasztott nyelv maradjon meg localStorage-ban, a sessionadatoktól külön.
-- [ ] Egyszerű saját, típusos translation layer; külső translation API nélkül.
-- [ ] Fordítási scope: landing; Events / Players / Shortcuts / Session; EventForm;
+- [x] `EN | HU` nyelvváltó a landing headerben, analysis vezérlőkben és Review-ban;
+      English az alapértelmezett, browser-language detection nélkül, Hungarian UI-fordítással.
+- [x] A kiválasztott nyelv a `matchmark-language` localStorage-kulcsban marad meg,
+      a sessionadatoktól külön. Hibás/hiányzó vagy nem olvasható értéknél English fallback;
+      írási hibánál a runtime nyelvváltás működik, felesleges toast és renderenkénti írás nélkül.
+- [x] Saját, típusos translation layer a `src/i18n` alatt: 246 EN/HU kulcs,
+      English key contract, Hungarian `Record` ellenőrzés, egyszerű `{name}` interpoláció.
+      Nincs új dependency vagy külső translation API. A provider frissíti a HTML `lang` attribútumot.
+- [x] Fordítási scope: landing; Events / Players / Shortcuts / Session; EventForm;
       event type, subtype és outcome labelek; validation; Review; import/export;
       reattachment; confirmations/errors/status messages; accessibility labels;
-      How to Use. A How to Use screenshotok első körben maradhatnak angolul.
-- [ ] Csak a megjelenített label változzon: például EN `Ball Recovery`, HU
+      How to Use; screenshot alt és preview címek. A hat meglévő PNG továbbra is angol,
+      nincs duplikált vagy újragenerált image asset.
+- [x] Csak a megjelenített label változik: például EN `Ball Recovery`, HU
       `Labdaszerzés`. A domainértékek (`ball-recovery`, `completed`, `key-pass`)
       maradjanak változatlanok a runtime state-ben, eventmodellben, session JSON-ban
-      és import/exportban. A nyelvváltás nem módosítja az adatmodellt vagy a sémát.
+      és import/exportban. A nyelvváltás nem módosítja az adatmodellt vagy a sémát;
+      a canonical snapshot nem változik és session autosave-et sem indít.
+- [x] Event/field/option `labelKey` metadata; mind a 15 fő esemény és minden
+      subtype/outcome/body-part label fordított. Event Save = Mentés, goalkeeper Save = Védés.
+      Játékosnevek és felhasználói leírások változatlanok.
+- [x] Lokalizált validation, importhibák kód alapján, reattachment eredmények,
+      autosave/recovery státuszok és accessibility szövegek. A nyitott panelek,
+      draftok, Review és videópozíció nyelvváltáskor megmaradnak.
+- [x] Automatizált ellenőrzés: baseline 193/193 → **202/202** sikeres teszt;
+      lint, build és külön strict TypeScript check sikeres. A kilenc új teszt lefedi
+      a preferenciát/hibákat, HTML langot, fordítási szerződést, reprezentatív UI-t,
+      kétnyelvű JSON roundtripet és autosave nélküli nyelvváltást.
+- [ ] Manuális EN/HU browser QA: landing/refresh, aktív tagging, Players validation,
+      Review/filterek, Session/export/import, recovery/reattach, help/preview,
+      keskeny viewport és keyboard/fókusz. Böngésző nem volt elérhető az automatizált ellenőrzéshez.
+- Korlát: **The How to Use screenshots remain English-only.** Magyar screenshotok
+  nem készültek; a korábbi `session.png` manuális újrafelvétele továbbra is külön feladat.
 
 ### 11. Tartós adatmentés – local-first alap, opcionális backend
 
@@ -1134,7 +1157,8 @@ verziózott JSON-fájlként tölti le, üres eseménylistával is. Az Import ses
 runtime validáció és explicit megerősítés után teljes sessioncserét végez;
 refresh után az IndexedDB recovery explicit visszaállítást kínál. Exit/Resume a
 draftot és playback positiont csak az aktuális oldal memóriájában őrzi meg.
-A meglévő localStorage kizárólag az event shortcutokat tárolja.
+A localStorage az event shortcutokat és a külön UI-nyelvpreferenciát tárolja;
+sessionadatok továbbra is IndexedDB-be vagy kézi JSON backupba kerülnek.
 
 Az elemzői menü sorrendje: Events → Players → Shortcuts → Session. A korábbi közös
 Settings helyett a `ShortcutsPanel` kezeli a billentyűk szerkesztését és resetjét,
@@ -1368,7 +1392,7 @@ P0: a munka megőrzése; P1: következő hasznos bővítések; P2: közepes, ké
 | --- | ------------------------------------------------- | ----------------------------------------------------------------- | --------- |
 | 1   | Session JSON save/load + videó újracsatolás – elkészült | Meglévő alap; roundtrip/allocator javítás kész, 11.1 pont     | Kész      |
 | 2   | IndexedDB autosave + recovery – implementálva       | Code-level kész; manuális browser QA hátravan, 11.1               | QA / P0   |
-| 2a  | EN/HU bilingual UI                               | Phase 4 után, publikus beta előtt; scope: 10.1                    | P0        |
+| 2a  | EN/HU bilingual UI – implementálva               | Code-level kész; manuális browser QA és kiadás hátravan, 10.1    | QA / P0   |
 | 3   | Roster active/inactive bővítés                    | A rostermentés már P0; itt a használt játékosok archiválása a cél | P1        |
 | 4   | Event/player/outcome summary + CSV                | Egyszerű, kattintható összesítések és export                      | P1        |
 | 5   | Egységes event + video-control shortcutok         | A 8.1–8.3 szerinti közös action/collision modell                  | P1        |
@@ -1385,7 +1409,7 @@ Vercel production alkalmazás. Local-first, ingyenes public beta; nem enterprise
 production ígéret. A videó helyben marad, videófeltöltés és backend nem szükséges.
 
 - [x] IndexedDB autosave/recovery implementáció (Phase 4, 11.1); browser QA külön checklistpont.
-- [ ] EN/HU bilingual UI (10.1).
+- [x] EN/HU bilingual UI implementáció (10.1); manuális browser QA és kiadás még hátravan.
 - [ ] Teljes manuális browser smoke test: tagging/explicit Save, roster, Review,
       JSON roundtrip, recovery/Start fresh, reattach, nyelvváltás, hibák és fókusz.
 - [ ] Production Vercel verification az induló verzióval, az automatikus main

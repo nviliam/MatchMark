@@ -1,3 +1,4 @@
+import { english } from "../src/i18n/translations.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -5,6 +6,13 @@ import ts from "typescript";
 import { EVENT_DEFINITIONS, ORDERED_EVENT_TYPES, getEventDefinition } from "../src/config/eventDefinitions.ts";
 import { createEventDetails, formatEventDetails } from "../src/utils/events.ts";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+
+function displayDefinition(definition) {
+  const { labelKey, fields, ...rest } = definition;
+  return { ...rest, label: english(labelKey), fields: fields.map(({ labelKey, options, ...field }) => ({
+    ...field, label: english(labelKey), ...(options ? { options: options.map(({ id, labelKey }) => ({ id, label: english(labelKey) })) } : {}),
+  })) };
+}
 
 // Independent v1 contract snapshots, not derived expectations.
 const outcomes = {
@@ -40,7 +48,7 @@ test("definitions cover the fifteen v1 IDs with exact labels, order, rails and f
   assert.deepEqual(ORDERED_EVENT_TYPES, [...ids.slice(0, 9), "custom", ...ids.slice(9)]);
   assert.equal(new Set(Object.values(EVENT_DEFINITIONS).map(event => event.id)).size, 15);
   for (const event of expected) {
-    assert.deepEqual(EVENT_DEFINITIONS[event.id], {
+    assert.deepEqual(displayDefinition(EVENT_DEFINITIONS[event.id]), {
       ...event, playerRequired: true,
       category: ["tackle", "interception", "clearance", "ball-recovery"].includes(event.id) ? "defending"
         : event.id === "aerial-duel" ? "contest" : event.rail === "left" ? "other" : "possession",
@@ -86,11 +94,11 @@ test("TypeScript rejects mismatched definition IDs, event-specific fields/option
     import type { EventDefinition } from "../src/config/eventDefinitions";
     import type { EventDetails, MatchEvent } from "../src/types/event";
     type PassField = EventDefinition<"pass">["fields"][number];
-    const validOption: PassField["options"][number] = { id: "completed", label: "Completed" };
+    const validOption: PassField["options"][number] = { id: "completed", labelKey: "options.completed" };
     // @ts-expect-error Shot outcomes cannot be assigned to Pass.
-    const wrongOption: PassField["options"][number] = { id: "goal", label: "Goal" };
+    const wrongOption: PassField["options"][number] = { id: "goal", labelKey: "events.goal" };
     // @ts-expect-error Pass has no bodyPart field in the current domain.
-    const wrongField: PassField = { id: "bodyPart", label: "Body Part", required: true, options: [] };
+    const wrongField: PassField = { id: "bodyPart", labelKey: "fields.bodyPart", required: true, options: [] };
     // @ts-expect-error Stable definition ID must match the domain event.
     const wrongId: EventDefinition<"pass">["id"] = "shot";
     // @ts-expect-error Shot details require Body Part.
@@ -100,10 +108,10 @@ test("TypeScript rejects mismatched definition IDs, event-specific fields/option
     // @ts-expect-error Saved events still require the player relationship.
     const missingPlayer: MatchEvent = { id: 1, timestamp: 3, type: "interception" };
     // @ts-expect-error Definition-only metadata must not enter saved domain data.
-    const metadata: MatchEvent = { id: 1, playerId: 1, timestamp: 3, type: "interception", label: "Interception" };
+    const metadata: MatchEvent = { id: 1, playerId: 1, timestamp: 3, type: "interception", labelKey: "events.interception" };
     const custom: MatchEvent = { id: 1, timestamp: 3, type: "custom", description: "Press" };
     const customWithPlayer: MatchEvent = { ...custom, playerId: 2 };
-    const textField: EventDefinition<"custom">["fields"][number] = { id: "description", type: "text", label: "Description", required: true, maxLength: 160 };
+    const textField: EventDefinition<"custom">["fields"][number] = { id: "description", type: "text", labelKey: "fields.description", required: true, maxLength: 160 };
     // @ts-expect-error Custom events require a description.
     const missingDescription: MatchEvent = { id: 1, timestamp: 3, type: "custom" };
     // @ts-expect-error Description is not a Pass field.
@@ -117,7 +125,7 @@ test("TypeScript rejects mismatched definition IDs, event-specific fields/option
     // @ts-expect-error Subtype domains cannot be exchanged.
     const wrongSubtype: EventDetails = { type: "goalkeeper", subtype: "regular" };
     // @ts-expect-error Pass subtype options cannot be goalkeeper options.
-    const wrongSubtypeField: Extract<PassField, { id: "subtype" }> = { id: "subtype", type: "options", label: "Pass type", required: true, options: [{ id: "save", label: "Save" }] };
+    const wrongSubtypeField: Extract<PassField, { id: "subtype" }> = { id: "subtype", type: "options", labelKey: "fields.passType", required: true, options: [{ id: "save", labelKey: "options.goalkeeperSave" }] };
     // @ts-expect-error Removed top-level events are not part of v1.
     const removed: EventDetails = { type: "key-pass" };
   `;
@@ -244,9 +252,8 @@ test("incomplete or invalid Edit data cannot bypass required fields or player va
 
 test("one definition edit updates workflow ordering/options, all summaries, filters and shortcut labels", () => {
   const h = createHarness((source, filename) => filename.endsWith("eventDefinitions.ts") ? source
-    .replace('label: "Shot"', 'label: "Attempt"')
-    .replace('label: "Goal"', 'label: "Net"')
-    .replace('fields: [shotOutcome, bodyPart]', 'fields: [bodyPart, shotOutcome]') : source);
+    .replace('fields: [shotOutcome, bodyPart]', 'fields: [bodyPart, shotOutcome]')
+    : filename.endsWith('en.ts') ? source.replace('"events.shot": "Shot"', '"events.shot": "Attempt"').replace('"events.goal": "Goal"', '"events.goal": "Net"') : source);
   const Form = h.load("src/components/EventForm.tsx").default;
   const ctx = h.context(), props = { players: h.load("src/data/players.ts").DEFAULT_PLAYERS, pending: { type: "shot", timestamp: 8 }, disabled: false };
   let tree = h.render(Form, props, ctx);

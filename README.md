@@ -21,6 +21,7 @@ After more than a decade working in football scouting and video analysis, I want
 - **Filtering and Review:** combine event-type and player filters, seek to exact event timestamps, or use Previous/Next in Review with a three-second lead-in.
 - **Portable sessions:** versioned JSON export/import, runtime validation and video reattachment with filename, size and duration comparison plus mismatch warnings.
 - **Automatic local recovery:** IndexedDB keeps one recovery copy of committed analysis data. On return, choose Recover session or explicitly discard it and start fresh.
+- **English / Hungarian UI:** an EN | HU switcher changes the interface immediately. English is the default; the choice is stored locally, separately from session data.
 - **Accessibility:** native import/help dialogs, explicit focus transitions, named controls and field-linked validation messages.
 
 **Event types:** Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chance, Goalkeeper, Custom, Tackle, Interception, Clearance, Ball Recovery and Aerial Duel.
@@ -38,6 +39,12 @@ All types require a player except Custom, which allows an unassigned note. Event
 The JSON contains saved events, players, video metadata and ID allocators, **not the video itself**. Metadata comparison is a matching hint, not proof of file identity. Reattachment preserves the imported analysis data.
 
 Recovery saves the same committed data, never drafts, unsaved edits or playback position. Start fresh asks for confirmation before deleting the local recovery copy. If autosave is unavailable, analysis and JSON export/import remain usable.
+
+## Interface Language
+
+Use **EN | HU** in the landing header, analysis controls or Review controls. No reload is needed, and switching preserves playback, drafts, open panels and the current analysis. English is used until you explicitly select Hungarian; browser language is not detected. The `matchmark-language` localStorage preference falls back to English if missing, invalid or unreadable.
+
+Event IDs, outcomes, subtypes, player names and user-entered descriptions are not translated. JSON export/import and IndexedDB recovery remain language-independent; changing language does not trigger a session autosave. The How to Use screenshots remain English-only; their surrounding text, alt descriptions and image-preview controls follow the selected language.
 
 ## Tech Stack
 
@@ -123,7 +130,7 @@ Open the local URL printed by Vite and select your video. On PowerShell, use `np
 Planned directions from [development ideas](docs/IDEAS.md):
 
 - Manual browser verification of IndexedDB recovery and the startup dialog.
-- EN/HU bilingual UI.
+- Manual browser verification of EN/HU labels, keyboard access and narrow layouts.
 - A library of saved analyses.
 - Event/player/outcome summaries and CSV export.
 - Review shortcuts and configurable lead-in time.

@@ -39,19 +39,34 @@ App (analysis visibility, persisted shortcut configuration)
 
 These are conditional UI branches, not simultaneously visible screens. Shortcuts and Session have separate panels. Pure modules in `src/utils/` handle event construction, filtering, roster validation, session serialization/import and video comparison; `indexedDbRecovery.ts` contains the storage boundary. Configuration lives in `src/config/`.
 
+## UI Language
+
+`LanguageProvider` wraps App in `main.tsx` and owns only the `en | hu` UI preference. It loads `matchmark-language` from localStorage once, defaults to English without browser-language detection, persists only actual user changes and updates `document.documentElement.lang`. Storage errors are ignored without interrupting runtime language switching. It does not own session, video or autosave state.
+
+`src/i18n/en.ts` defines the canonical flat key contract (`TranslationKey = keyof typeof en`). `hu.ts` must satisfy `Record<TranslationKey, string>`, so missing/extra keys and invalid key usage fail TypeScript checks. `translations.ts` supplies a small pure translator with `{name}` interpolation using string replacement, without HTML injection or an external dependency. Simple singular/plural keys cover the existing event-count actions. `useTranslation` exposes the provider value; there is no mutable global current language.
+
+`EVENT_DEFINITIONS` stores typed `labelKey` metadata for events, fields and options. Display helpers accept a translator; their default remains pure English for diagnostic/domain callers. Validation rules and returned domain payloads do not depend on the language. Session import errors map stable error codes to translation keys at the UI boundary. Video/shortcut diagnostic strings remain canonical internally and are mapped for display; shortcut conflicts retain the stable event type until rendering. Visible errors therefore update with the language instead of storing translated UI text.
+
+The EN | HU button group uses `aria-pressed` and is available in the landing header, normal analysis controls and Review controls. Labels, tooltips, alt text and status regions use the same language as visible copy. Dialog keys/effect dependencies and draft state do not depend on language, preserving modal, focus and editing workflows. Only translated controls wrap when necessary; no layout redesign or image changes were made.
+
+Language never enters `MatchMarkSession`, match/video metadata or the recovery envelope. Event type/subtype/outcome/body-part values, IDs, JSON filenames, shortcut mappings and comparison logic stay unchanged. `VideoPlayer`'s canonical snapshot dependencies contain no language or translator, so a language change does not write IndexedDB. Recovery/JSON files can move between English and Hungarian interfaces unchanged. All six How to Use PNGs remain English-only, with translated descriptions and preview controls.
+
+Tests cover dictionary parity, interpolation, provider storage failures and effect replay, HTML lang, representative EN/HU components, errors, open drafts/help previews, cross-language JSON roundtrips and language changes during playback/Review without autosave writes. The custom harness simulates context propagation; real keyboard/focus behavior and translated layouts still need manual browser verification.
+
 ## Core Domain Model
 
 [MatchEvent](src/types/event.ts) is a discriminated union keyed by `type`. Saved events have an ID and timestamp plus variant-specific fields: Pass has subtype/outcome, Shot has outcome/body part, and Custom has a description. All variants require a numeric player reference except Custom, where it is optional.
 
 The 15 types are Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chance, Goalkeeper, Custom, Tackle, Interception, Clearance, Ball Recovery and Aerial Duel. Key Pass is a Pass subtype.
 
-[EVENT_DEFINITIONS](src/config/eventDefinitions.ts) supplies stable type IDs, display labels, ordering, rail placement, player requirements and field options. Forms, event helpers and import validation use these definitions. `EventDetails` preserves the union's required fields while excluding saved-event identity.
+[EVENT_DEFINITIONS](src/config/eventDefinitions.ts) supplies stable type IDs, typed display-label keys, ordering, rail placement, player requirements and field options. Forms, event helpers and import validation use these definitions. `EventDetails` preserves the union's required fields while excluding saved-event identity.
 
 ## State Ownership
 
 | Owner | Responsibility |
 | --- | --- |
 | [App](src/App.tsx) | Analysis visibility and shortcut configuration; loads/persists shortcuts through validated localStorage helpers. |
+| [LanguageProvider](src/i18n/LanguageProvider.tsx) | UI language, translations, localStorage preference and HTML lang; independent of analysis persistence. |
 | [useMatchSession](src/hooks/useMatchSession.ts) | Players and saved events in state; allocator counters, creation timestamp and match metadata in refs. Exposes validated CRUD, imported-session application, resets and snapshot inputs. |
 | [useVideoSource](src/hooks/useVideoSource.ts) | Active/candidate files, URLs, metadata, readiness and expected imported video metadata. Owns allocation, detach, retry and resource cleanup. |
 | [useSessionRecovery](src/hooks/useSessionRecovery.ts) | Bootstrap/recovery gate, validated candidate, autosave status and timestamp, ordered writes and explicit discard. No domain or video resource ownership. |

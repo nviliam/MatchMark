@@ -1,7 +1,9 @@
+import { useTranslation } from "../i18n/useTranslation";
 import type { EventType } from "../types/event";
 import type { Ref } from "react";
 import { EVENT_DEFINITIONS, ORDERED_EVENT_TYPES } from "../config/eventDefinitions";
 import { formatShortcutKey, normalizeShortcutKey, type EventShortcuts } from "../config/eventShortcuts";
+import LanguageSwitcher from "./LanguageSwitcher";
 import { getEventLabel } from "../utils/events";
 
 const rails = (["top", "left", "right"] as const).map((position) => ({
@@ -33,16 +35,17 @@ export default function EventButtons({ disabled, shortcuts, onSelect, onExit,
   onOpenEvents, eventsDisabled, isEventsOpen, eventsButtonRef, onOpenShortcuts, isShortcutsOpen, shortcutsButtonRef,
   onOpenSession, isSessionOpen, sessionButtonRef,
   onOpenPlayers, isPlayersOpen, playersButtonRef }: Props) {
+  const { t } = useTranslation();
   return (
     <>
       {rails.map((rail) => (
         <div className={`action-rail action-rail-${rail.position}`} role="group"
-          aria-label={`${rail.position} actions`} key={rail.position}>
+          aria-label={t(`rail.${rail.position}`)} key={rail.position}>
           {rail.types.map((type) => (
             <div className="action-slot" key={type}>
               <button className="event-action" type="button" disabled={disabled}
                 aria-keyshortcuts={normalizeShortcutKey(shortcuts[type])} onClick={() => onSelect(type)}>
-                <span className="event-action-label">{getEventLabel(type)}</span>
+                <span className="event-action-label">{getEventLabel(type, t)}</span>
                 <kbd className="shortcut-badge" aria-hidden="true">{formatShortcutKey(shortcuts[type])}</kbd>
               </button>
             </div>
@@ -51,17 +54,18 @@ export default function EventButtons({ disabled, shortcuts, onSelect, onExit,
             <div className="analysis-controls">
               <button ref={eventsButtonRef} type="button" disabled={eventsDisabled}
                 aria-expanded={isEventsOpen} aria-controls={isEventsOpen ? "events-panel" : undefined}
-                aria-haspopup="dialog" onClick={onOpenEvents}>Events</button>
+                aria-haspopup="dialog" onClick={onOpenEvents}>{t("nav.events")}</button>
               <button ref={playersButtonRef} type="button" disabled={eventsDisabled}
                 aria-expanded={isPlayersOpen} aria-controls={isPlayersOpen ? "players-panel" : undefined}
-                aria-haspopup="dialog" onClick={onOpenPlayers}>Players</button>
+                aria-haspopup="dialog" onClick={onOpenPlayers}>{t("nav.players")}</button>
               <button ref={shortcutsButtonRef} type="button" disabled={eventsDisabled}
                 aria-expanded={isShortcutsOpen} aria-controls={isShortcutsOpen ? "shortcuts-panel" : undefined}
-                aria-haspopup="dialog" onClick={onOpenShortcuts}>Shortcuts</button>
+                aria-haspopup="dialog" onClick={onOpenShortcuts}>{t("nav.shortcuts")}</button>
               <button ref={sessionButtonRef} type="button" disabled={eventsDisabled}
                 aria-expanded={isSessionOpen} aria-controls={isSessionOpen ? "session-panel" : undefined}
-                aria-haspopup="dialog" onClick={onOpenSession}>Session</button>
-              <button className="analysis-exit" type="button" onClick={onExit}>Exit</button>
+                aria-haspopup="dialog" onClick={onOpenSession}>{t("nav.session")}</button>
+              <LanguageSwitcher />
+              <button className="analysis-exit" type="button" onClick={onExit}>{t("nav.exit")}</button>
             </div>
           )}
         </div>

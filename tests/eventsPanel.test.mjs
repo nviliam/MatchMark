@@ -4,8 +4,8 @@ import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
 
 test("panel options, labels and action placement follow metadata, including an added definition", () => {
   const h = createHarness((source, filename) => filename.endsWith("eventDefinitions.ts")
-    ? source.replace('label: "Shot"', 'label: "Attempt"').replace('  pass: {', '  experimental: { id: "experimental", label: "New event", category: "possession", order: 5, rail: "left", playerRequired: true, fields: [] },\n  pass: {')
-    : source);
+    ? source.replace('  pass: {', '  experimental: { id: "experimental", labelKey: "events.experimental", category: "possession", order: 5, rail: "left", playerRequired: true, fields: [] },\n  pass: {')
+    : filename.endsWith("en.ts") ? source.replace('"events.shot": "Shot"', '"events.shot": "Attempt"').replace('"events.pass": "Pass"', '"events.experimental": "New event", "events.pass": "Pass"') : source);
   const Panel = h.load("src/components/EventsPanel.tsx").default;
   const Buttons = h.load("src/components/EventButtons.tsx").default;
   const { ORDERED_EVENT_TYPES, getEventLabel } = h.load("src/config/eventDefinitions.ts");

@@ -10,10 +10,13 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 export function createHarness(transformSource = source => source, globals = {}) {
   const cache = new Map(), listeners = new Set(), capturePhase = new Map();
   const presentationComponents = new Set();
+  const contextValues = new Map();
   let current;
   const media = { currentTime: 0, duration: 1000, paused: true, error: null, pause() { this.paused = true; }, focus() {} };
   class Element { closest() { return null; } }
   const hooks = {
+    createContext(defaultValue) { return { defaultValue, Provider: function Provider() {} }; },
+    useContext(context) { return contextValues.has(context) ? contextValues.get(context) : context.defaultValue; },
     useState(initial) {
       const ctx = current, index = ctx.s++;
       if (!(index in ctx.states)) ctx.states[index] = typeof initial === "function" ? initial() : initial;
@@ -91,7 +94,8 @@ export function createHarness(transformSource = source => source, globals = {}) 
     }
   }
   function dispose(ctx) { ctx.effects.forEach(effect => effect.cleanup?.()); }
-  return { load, render, context, media, press, dispose, listeners, Element };
+  return { load, render, context, media, press, dispose, listeners, Element,
+    provide: (context, value) => contextValues.set(context, value) };
 }
 
 export function nodes(tree, predicate) {

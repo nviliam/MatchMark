@@ -163,7 +163,7 @@ test("all fifteen click/keyboard workflows save domain payloads, edit preserves 
         form = renderForm();
         nodes(form, n => n.type === "button" && text(n) === "Next")[0].props.onClick();
       } else {
-        const label = field.options.find(option => option.id === payload[field.id]).label;
+        const label = h.load("src/i18n/translations.ts").english(field.options.find(option => option.id === payload[field.id]).labelKey);
         const group = nodes(form, n => n.props?.className === "workflow-step")[0];
         nodes(group, n => n.type === "button" && text(n) === label)[0].props.onClick();
       }

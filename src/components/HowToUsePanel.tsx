@@ -1,3 +1,5 @@
+import { useTranslation } from "../i18n/useTranslation";
+import type { Translate } from "../i18n/translations";
 import { useEffect, useRef } from "react";
 import ExpandableScreenshot from "./ExpandableScreenshot";
 import {
@@ -7,50 +9,50 @@ import {
 
 type Props = { onClose: () => void };
 
-const steps: readonly {
+const createSteps = (t: Translate): readonly {
   id: HowToUseScreenshotId;
   title: string;
   description: string;
   screenshotAlt: string;
-}[] = [
+}[] => [
   {
     id: "load-video",
-    title: "1. Load a video",
+    title: t("help.load.title"),
     description:
-      "Select a local match video from your device. For the most reliable playback, use MP4 (H.264). The video stays on your device and is not uploaded.",
-    screenshotAlt: "MatchMark start screen with the Select video button",
+      t("help.load.description"),
+    screenshotAlt: t("help.load.alt"),
   },
   {
     id: "tag-events",
-    title: "2. Tag match events",
+    title: t("help.tag.title"),
     description:
-      "Press an event button or its keyboard shortcut to capture the current video timestamp. Complete the details, then choose Save to keep the event.",
+      t("help.tag.description"),
     screenshotAlt:
-      "MatchMark tagging workspace with the video and top, left and right event rails",
+      t("help.tag.alt"),
   },
   {
     id: "assign-details",
-    title: "3. Assign players and details",
+    title: t("help.details.title"),
     description:
-      "Select a player and complete the event-specific options. Custom events need a description and can have no player. At the final step, choose Save or press Ctrl+Enter (Windows/Linux) or Cmd+Enter (macOS).",
+      t("help.details.description"),
     screenshotAlt:
-      "MatchMark event form with player selection and event-specific details",
+      t("help.details.alt"),
   },
   {
     id: "review-events",
-    title: "4. Review your events",
+    title: t("help.review.title"),
     description:
-      "Open Events to filter by event type and player. Start Review and use Previous / Next to move through the filtered events. Click an event in Events to jump to its timestamp.",
+      t("help.review.description"),
     screenshotAlt:
-      "MatchMark Events panel with event and player filters and the Review events button",
+      t("help.review.alt"),
   },
   {
     id: "players",
-    title: "5. Add or edit players",
+    title: t("help.players.title"),
     description:
-      "Open the Players panel to add, edit or remove players from the current roster. Players can then be assigned to tagged events during the analysis.",
+      t("help.players.description"),
     screenshotAlt:
-      "MatchMark Players panel with the Add player form and roster Edit and Delete buttons",
+      t("help.players.alt"),
   },
 ];
 
@@ -61,6 +63,8 @@ const quickSeek = [
 ] as const;
 
 export default function HowToUsePanel({ onClose }: Props) {
+  const { t } = useTranslation();
+  const steps = createSteps(t);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
   useEffect(() => {
@@ -95,25 +99,20 @@ export default function HowToUsePanel({ onClose }: Props) {
     >
       <header className="how-to-use-header">
         <div>
-          <h2 id="how-to-use-title">How to use MatchMark</h2>
-          <p id="how-to-use-intro">
-            MatchMark lets you tag, filter and review football events directly
-            from a local video.
-          </p>
+          <h2 id="how-to-use-title">{t("help.title")}</h2>
+          <p id="how-to-use-intro">{t("help.intro")}</p>
         </div>
         <button
           className="how-to-use-close"
           type="button"
           autoFocus
           onClick={closePanel}
-        >
-          Close
-        </button>
+        >{t("common.close")}</button>
       </header>
       <div
         className="how-to-use-content"
         role="region"
-        aria-label="Usage guide"
+        aria-label={t("help.region")}
         tabIndex={0}
       >
         {steps.map((step) => (
@@ -135,51 +134,26 @@ export default function HowToUsePanel({ onClose }: Props) {
           aria-labelledby="how-to-use-session-title"
         >
           <div className="how-to-use-session-copy">
-            <h3 id="how-to-use-session-title">6. Save and restore a session</h3>
+            <h3 id="how-to-use-session-title">{t("help.session.title")}</h3>
+            <p>{t("help.session.export")}</p>
+            <p>{t("help.session.import")}</p>
+            <p>{t("help.session.reattach")}</p>
             <p>
-              Use Session → Export session to save your current analysis as a local JSON file.
-            </p>
-            <p>
-              Later, use Session → Import session to restore your events, player roster
-              and session data. Import session is also available on the start screen.
-            </p>
-            <p>
-              After importing, choose Reattach video and select the original local video
-              to continue the analysis.
-            </p>
-            <p>
-              <strong>The video itself is not stored in the session file.</strong>{" "}
-              The session file contains analysis data and video metadata only.
-            </p>
-            <p aria-label="Session workflow">
-              Analyze → Export session → Close the browser → Import session later →
-              Reattach the original video → Continue analysis
-            </p>
-            <p className="how-to-use-session-warning">
-              MatchMark automatically keeps a local recovery copy in this browser when autosave is available.{" "}
-              Use Export session when you want a portable backup.{" "}
-              The video itself is not stored and must be reattached after recovery.
-            </p>
+              <strong>{t("help.session.noVideo")}</strong>{" "}{t("help.session.metadata")}</p>
+            <p aria-label={t("help.session.workflowLabel")}>{t("help.session.workflow")}</p>
+            <p className="how-to-use-session-warning">{t("help.session.autosave")}{" "}{t("help.session.backup")}{" "}{t("help.session.videoRecovery")}</p>
           </div>
           <ExpandableScreenshot id="session" src={howToUseScreenshots.session}
-            alt="MatchMark Session panel with Export session and Import session buttons"
-            title="Save and restore a session" />
+            alt={t("help.session.alt")}
+            title={t("help.session.imageTitle")} />
         </section>
         <section
           className="how-to-use-shortcuts"
           aria-labelledby="how-to-use-shortcuts-title"
         >
-          <h3 id="how-to-use-shortcuts-title">
-            7. Keyboard shortcuts and Quick Seek
-          </h3>
-          <p>
-            Use keyboard shortcuts to reduce mouse movement and keep your focus
-            on the video.
-          </p>
-          <p>
-            Event shortcuts are displayed on the event buttons and can be
-            customized in Shortcuts.
-          </p>
+          <h3 id="how-to-use-shortcuts-title">{t("help.shortcuts.title")}</h3>
+          <p>{t("help.shortcuts.intro")}</p>
+          <p>{t("help.shortcuts.events")}</p>
           <div className="how-to-use-shortcut-grid">
             {quickSeek.map(({ key, seconds }) => (
               <div className="how-to-use-seek-pair" key={key}>
@@ -187,7 +161,7 @@ export default function HowToUsePanel({ onClose }: Props) {
                   <span className="how-to-use-keys">
                     <kbd>{key}</kbd>
                   </span>
-                  <span>Forward {seconds} s</span>
+                  <span>{t("help.forward", { seconds })}</span>
                 </div>
                 <div className="how-to-use-shortcut-row">
                   <span className="how-to-use-keys">
@@ -195,13 +169,13 @@ export default function HowToUsePanel({ onClose }: Props) {
                     <span>+</span>
                     <kbd>{key}</kbd>
                   </span>
-                  <span>Rewind {seconds} s</span>
+                  <span>{t("help.rewind", { seconds })}</span>
                 </div>
               </div>
             ))}
           </div>
           <div className="how-to-use-save-shortcuts">
-            <strong>Save current event</strong>
+            <strong>{t("help.saveCurrent")}</strong>
             <div className="how-to-use-shortcut-row">
               <span className="how-to-use-keys">
                 <kbd>Ctrl</kbd>
@@ -218,10 +192,7 @@ export default function HowToUsePanel({ onClose }: Props) {
               </span>
               <span>macOS</span>
             </div>
-            <p>
-              Available after completing the event details, when Save is
-              enabled.
-            </p>
+            <p>{t("help.saveAvailable")}</p>
           </div>
         </section>
       </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from "./i18n/useTranslation";
 import "./App.css";
 import "./styles/panels.css";
 import "./styles/eventWorkflow.css";
@@ -5,6 +6,7 @@ import "./styles/howToUse.css";
 import "./styles/review.css";
 import { useEffect, useState } from "react";
 
+import LanguageSwitcher from "./components/LanguageSwitcher";
 import VideoPlayer from "./components/VideoPlayer";
 import {
   loadEventShortcuts,
@@ -12,6 +14,7 @@ import {
 } from "./config/eventShortcuts";
 
 function App() {
+  const { t } = useTranslation();
   const [isAnalysisActive, setIsAnalysisActive] = useState(false);
   const [eventShortcuts, setEventShortcuts] = useState(loadEventShortcuts);
 
@@ -29,8 +32,9 @@ function App() {
           </div>
           <div>
             <h1>MatchMark</h1>
-            <p>Football analysis made simple</p>
+            <p>{t("app.tagline")}</p>
           </div>
+          <LanguageSwitcher />
         </header>
       )}
       <VideoPlayer

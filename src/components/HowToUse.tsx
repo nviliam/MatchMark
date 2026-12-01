@@ -1,7 +1,9 @@
+import { useTranslation } from "../i18n/useTranslation";
 import { useRef, useState } from "react";
 import HowToUsePanel from "./HowToUsePanel";
 
 export default function HowToUse() {
+  const { t } = useTranslation();
   const [isHowToUseOpen, setIsHowToUseOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -20,9 +22,7 @@ export default function HowToUse() {
         aria-expanded={isHowToUseOpen}
         aria-controls={isHowToUseOpen ? "how-to-use-panel" : undefined}
         onClick={() => setIsHowToUseOpen(true)}
-      >
-        How to use
-      </button>
+      >{t("help.open")}</button>
       {isHowToUseOpen && <HowToUsePanel onClose={closeHelp} />}
     </>
   );

@@ -1,3 +1,4 @@
+import { english, type Translate } from "../i18n/translations.ts";
 import type { Player } from "../types/player";
 import type { MatchEvent } from "../types/event";
 
@@ -5,16 +6,16 @@ export const PLAYER_NAME_MAX_LENGTH = 80;
 export type NewPlayer = Omit<Player, "id">;
 type ValidationResult = { ok: true; value: NewPlayer } | { ok: false; error: string };
 
-export function validatePlayerInput(rawName: string, rawNumber: string): ValidationResult {
+export function validatePlayerInput(rawName: string, rawNumber: string, t: Translate = english): ValidationResult {
   const name = rawName.trim();
-  if (!name) return { ok: false, error: "Name is required." };
+  if (!name) return { ok: false, error: t("players.nameRequired") };
   if (name.length > PLAYER_NAME_MAX_LENGTH) {
-    return { ok: false, error: `Name must be ${PLAYER_NAME_MAX_LENGTH} characters or fewer.` };
+    return { ok: false, error: t("players.nameLength", { max: PLAYER_NAME_MAX_LENGTH }) };
   }
   const number = rawNumber.trim();
   if (!number) return { ok: true, value: { name } };
   if (!/^\d+$/.test(number) || Number(number) > 99) {
-    return { ok: false, error: "Shirt number must be a whole number from 0 to 99, or left blank." };
+    return { ok: false, error: t("players.numberInvalid") };
   }
   return { ok: true, value: { name, number: Number(number) } };
 }

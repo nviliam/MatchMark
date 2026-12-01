@@ -1,3 +1,5 @@
+import { diagnosticText } from "../i18n/diagnostics";
+import { useTranslation } from "../i18n/useTranslation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { MatchEvent } from "../types/event";
 import type { SessionVideoMetadata } from "../types/session";
@@ -11,9 +13,11 @@ type Props = {
   onAttach: (file: File, metadata: SessionVideoMetadata) => void;
 };
 
-const describe = (value: number | null, unit = "") => value === null ? "unknown" : `${value}${unit}`;
+
 
 export default function VideoReattachment({ expected, events, onAttach }: Props) {
+  const { t } = useTranslation();
+  const describe = (value: number | null, unit: "bytes" | "seconds") => value === null ? t("common.unknown") : t(`reattach.${unit}`, { value });
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement | null>(null);
   const source = useVideoSource();
@@ -53,38 +57,38 @@ export default function VideoReattachment({ expected, events, onAttach }: Props)
   const comparison = metadata ? compareVideoMetadata(expected, metadata, events) : null;
   const allMatch = comparison && [comparison.fileName, comparison.fileSize, comparison.duration].every(value => value === "match");
   return <div className="video-reattachment">
-    <input ref={inputRef} type="file" accept={VIDEO_FILE_ACCEPT} hidden aria-label="Reattach original video" onChange={selectFile} />
-    {!candidate && <button ref={launcherRef} className="button-primary" type="button" onClick={() => inputRef.current?.click()}>Reattach video</button>}
-    {error && <p className="error-message" role="alert">{error}</p>}
+    <input ref={inputRef} type="file" accept={VIDEO_FILE_ACCEPT} hidden aria-label={t("reattach.input")} onChange={selectFile} />
+    {!candidate && <button ref={launcherRef} className="button-primary" type="button" onClick={() => inputRef.current?.click()}>{t("reattach.action")}</button>}
+    {error && <p className="error-message" role="alert">{diagnosticText(error, t)}</p>}
     {candidate && <>
-      <video key={candidate.url} src={candidate.url} preload="metadata" hidden aria-label="Video metadata preview"
+      <video key={candidate.url} src={candidate.url} preload="metadata" hidden aria-label={t("reattach.preview")}
         onLoadedMetadata={(event) => {
           if (!source.isCurrentCandidate(candidate.url)) return;
           const duration = event.currentTarget.duration;
           if (!Number.isFinite(duration) || duration < 0) { metadataFailed(); return; }
           source.recordCandidateMetadata(candidate.url, duration);
         }} onError={metadataFailed} />
-      {!comparison && <p ref={readingRef} tabIndex={-1} role="status">Reading video metadata…</p>}
+      {!comparison && <p ref={readingRef} tabIndex={-1} role="status">{t("reattach.reading")}</p>}
       {comparison && metadata && <section className={comparison.hasWarning ? "video-match-result video-match-warning" : "video-match-result"}
-        ref={resultRef} tabIndex={-1} aria-label="Video comparison" aria-describedby="video-comparison-title">
-        <h3 id="video-comparison-title">{comparison.hasWarning ? "This video may not match the imported session."
-          : allMatch ? "Video matches the imported session metadata." : "Some video metadata could not be compared."}</h3>
-        <p>Metadata is a matching hint and does not prove file identity.</p>
+        ref={resultRef} tabIndex={-1} aria-label={t("reattach.comparison")} aria-describedby="video-comparison-title">
+        <h3 id="video-comparison-title">{comparison.hasWarning ? t("reattach.mismatch")
+          : allMatch ? t("reattach.match") : t("reattach.unknown")}</h3>
+        <p>{t("reattach.hint")}</p>
         <dl>
-          <dt>File name: {comparison.fileName}</dt><dd>{expected.fileName || "unknown"} → {candidate.metadata?.fileName}</dd>
-          <dt>File size: {comparison.fileSize}</dt><dd>{describe(expected.fileSize, " bytes")} → {describe(metadata.fileSize, " bytes")}</dd>
-          <dt>Duration: {comparison.duration}</dt><dd>{describe(expected.duration, " s")} → {describe(metadata.duration, " s")}</dd>
+          <dt>{t("reattach.fileName", { result: t(`reattach.result.${comparison.fileName}`) })}</dt><dd>{expected.fileName || t("common.unknown")} → {candidate.metadata?.fileName}</dd>
+          <dt>{t("reattach.fileSize", { result: t(`reattach.result.${comparison.fileSize}`) })}</dt><dd>{describe(expected.fileSize, "bytes")} → {describe(metadata.fileSize, "bytes")}</dd>
+          <dt>{t("reattach.duration", { result: t(`reattach.result.${comparison.duration}`) })}</dt><dd>{describe(expected.duration, "seconds")} → {describe(metadata.duration, "seconds")}</dd>
         </dl>
-        {comparison.eventTimestamps === "mismatch" && <p>This video is shorter than some imported event timestamps. Events will be kept unchanged.</p>}
+        {comparison.eventTimestamps === "mismatch" && <p>{t("reattach.short")}</p>}
       </section>}
       <div className="reattachment-actions">
-        <button type="button" onClick={() => { source.discardCandidate(); setError(""); inputRef.current?.click(); }}>Choose another video</button>
+        <button type="button" onClick={() => { source.discardCandidate(); setError(""); inputRef.current?.click(); }}>{t("reattach.another")}</button>
         {comparison && <button className="button-primary" type="button" onClick={() => {
           if (candidate.metadata && source.isCurrentCandidate(candidate.url)) {
             onAttach(candidate.file, candidate.metadata);
           }
-        }}>{comparison.hasWarning ? "Use this video anyway" : "Continue analysis"}</button>}
-        <button type="button" onClick={() => { source.discardCandidate(); setError(""); }}>Cancel</button>
+        }}>{comparison.hasWarning ? t("reattach.anyway") : t("reattach.continue")}</button>}
+        <button type="button" onClick={() => { source.discardCandidate(); setError(""); }}>{t("common.cancel")}</button>
       </div>
     </>}
   </div>;

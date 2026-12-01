@@ -1,3 +1,4 @@
+import { english } from "../src/i18n/translations.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EVENT_DEFINITIONS, ORDERED_EVENT_TYPES, getEventLabel, isEventType } from "../src/config/eventDefinitions.ts";
@@ -36,7 +37,7 @@ test("every configured type filters by stable ID rather than its label", () => {
     const event = { id: 1, type, timestamp: 12.34, playerId: 1 };
     assert.equal(getFilteredEvents([event], { eventType: type, playerId: "all" })[0], event);
     assert(isEventType(type));
-    assert.equal(getEventLabel(type), EVENT_DEFINITIONS[type].label);
+    assert.equal(getEventLabel(type), english(EVENT_DEFINITIONS[type].labelKey));
   }
   assert(!isEventType("all"));
   assert(!isEventType("Shot"));
@@ -47,14 +48,14 @@ test("every configured type filters by stable ID rather than its label", () => {
 });
 
 test("renaming a label does not change IDs, filtering or saved objects", () => {
-  const label = EVENT_DEFINITIONS.shot.label;
+  const label = EVENT_DEFINITIONS.shot.labelKey;
   try {
-    EVENT_DEFINITIONS.shot.label = "Attempt";
-    assert.equal(getEventLabel("shot"), "Attempt");
+    EVENT_DEFINITIONS.shot.labelKey = "events.chance";
+    assert.equal(getEventLabel("shot"), "Chance");
     assert.equal(getFilteredEvents(events, { eventType: "shot", playerId: "all" }).length, 3);
     assert.equal(events[0].type, "shot");
     assert(!("eventTypeLabel" in events[0]));
-  } finally { EVENT_DEFINITIONS.shot.label = label; }
+  } finally { EVENT_DEFINITIONS.shot.labelKey = label; }
 });
 
 const multiPlayerEvents = Object.freeze(events.map((event, index) => Object.freeze({
