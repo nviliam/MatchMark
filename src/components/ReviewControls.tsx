@@ -3,7 +3,6 @@ import { useEffect, useRef } from "react";
 import type { MatchEvent } from "../types/event";
 import type { Player } from "../types/player";
 import { formatEventPlayer } from "../utils/players";
-import LanguageSwitcher from "./LanguageSwitcher";
 import { formatEventDetails, formatTimestamp } from "../utils/events";
 
 type Props = {
@@ -26,7 +25,6 @@ export default function ReviewControls({ players, event, index, total, onPreviou
   return (
     <div className="review-controls" role="group" aria-label={t("review.group")} ref={controlsRef} tabIndex={-1}>
       <strong className="saved-event-label">{t("review.label")}</strong>
-      <LanguageSwitcher />
       <button type="button" disabled={index <= 0} onClick={onPrevious}>{t("review.previous")}</button>
       <span className="review-position" role="status" aria-live="polite">{index + 1} / {total}</span>
       <button type="button" disabled={index >= total - 1} onClick={onNext}>{t("common.next")}</button>

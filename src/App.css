@@ -567,8 +567,7 @@ body:has(.app-analysis) {
   border-radius: 8px;
   background: var(--surface);
 }
-.language-switcher button,
-.app-analysis .action-rail-top .language-switcher button {
+.language-switcher button {
   min-width: 32px;
   min-height: 30px;
   height: 30px;

@@ -3,7 +3,6 @@ import type { EventType } from "../types/event";
 import type { Ref } from "react";
 import { EVENT_DEFINITIONS, ORDERED_EVENT_TYPES } from "../config/eventDefinitions";
 import { formatShortcutKey, normalizeShortcutKey, type EventShortcuts } from "../config/eventShortcuts";
-import LanguageSwitcher from "./LanguageSwitcher";
 import { getEventLabel } from "../utils/events";
 
 const rails = (["top", "left", "right"] as const).map((position) => ({
@@ -64,7 +63,6 @@ export default function EventButtons({ disabled, shortcuts, onSelect, onExit,
               <button ref={sessionButtonRef} type="button" disabled={eventsDisabled}
                 aria-expanded={isSessionOpen} aria-controls={isSessionOpen ? "session-panel" : undefined}
                 aria-haspopup="dialog" onClick={onOpenSession}>{t("nav.session")}</button>
-              <LanguageSwitcher />
               <button className="analysis-exit" type="button" onClick={onExit}>{t("nav.exit")}</button>
             </div>
           )}

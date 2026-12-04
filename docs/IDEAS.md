@@ -1115,7 +1115,8 @@ tesztszám a történeti v1 release-hez tartozik.
 
 **Állapot: implementálva a develop munkapéldányában; manuális ellenőrzés és kiadás még hátravan.**
 
-- [x] `EN | HU` nyelvváltó a landing headerben, analysis vezérlőkben és Review-ban;
+- [x] `EN | HU` nyelvváltó kizárólag a landing headerben; analysis és Review közben
+      nincs kapcsoló, a felület a korábban kiválasztott nyelvet használja;
       English az alapértelmezett, browser-language detection nélkül, Hungarian UI-fordítással.
 - [x] A kiválasztott nyelv a `matchmark-language` localStorage-kulcsban marad meg,
       a sessionadatoktól külön. Hibás/hiányzó vagy nem olvasható értéknél English fallback;

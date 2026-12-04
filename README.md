@@ -42,7 +42,7 @@ Recovery saves the same committed data, never drafts, unsaved edits or playback 
 
 ## Interface Language
 
-Use **EN | HU** in the landing header, analysis controls or Review controls. No reload is needed, and switching preserves playback, drafts, open panels and the current analysis. English is used until you explicitly select Hungarian; browser language is not detected. The `matchmark-language` localStorage preference falls back to English if missing, invalid or unreadable.
+Use **EN | HU** in the landing header before loading a video, or when returning to the landing view. Analysis and Review use the selected language without showing the switcher. English is used until you explicitly select Hungarian; browser language is not detected. The `matchmark-language` localStorage preference falls back to English if missing, invalid or unreadable.
 
 Event IDs, outcomes, subtypes, player names and user-entered descriptions are not translated. JSON export/import and IndexedDB recovery remain language-independent; changing language does not trigger a session autosave. The How to Use screenshots remain English-only; their surrounding text, alt descriptions and image-preview controls follow the selected language.
 

@@ -41,17 +41,20 @@ test("translation contract covers both languages, interpolation and every domain
 
 function providerSetup(stored, { failRead = false, failWrite = false } = {}) {
   const writes = [], html = { lang: "en" };
-  const h = createHarness(undefined, { document: { documentElement: html }, window: { localStorage: {
-    getItem(key) { assert.equal(key, "matchmark-language"); if (failRead) throw Error("storage"); return stored; },
-    setItem(key, value) { if (failWrite) throw Error("storage"); writes.push([key, value]); stored = value; },
+  const h = createHarness((source, filename) => filename.endsWith(".css") ? "" : source,
+    { document: { documentElement: html }, window: { addEventListener() {}, removeEventListener() {}, localStorage: {
+    getItem(key) { if (failRead) throw Error("storage"); return key === "matchmark-language" ? stored : null; },
+    setItem(key, value) { if (failWrite) throw Error("storage"); writes.push([key, value]); if (key === "matchmark-language") stored = value; },
   } } });
   const Provider = h.load("src/i18n/LanguageProvider.tsx").default;
   const Switcher = h.load("src/components/LanguageSwitcher.tsx").default;
-  const context = h.load("src/i18n/context.ts").TranslationContext, ctx = h.context();
+  const context = h.load("src/i18n/context.ts").TranslationContext;
+  let ctx = h.context();
   let value;
   const update = () => { value = h.render(Provider, { children: null }, ctx).props.value; h.provide(context, value); };
   update();
-  return { h, ctx, html, writes, update, get value() { return value; }, switcher: () => h.render(Switcher, {}) };
+  return { h, get ctx() { return ctx; }, html, writes, update, get value() { return value; }, switcher: () => h.render(Switcher, {}),
+    refresh() { h.dispose(ctx); ctx = h.context(); update(); } };
 }
 
 test("provider defaults to EN, exposes an accessible EN/HU switcher, persists only real changes and updates html lang", () => {
@@ -81,6 +84,51 @@ test("stored HU is restored; missing/invalid/denied localStorage falls back to E
     assert.doesNotThrow(() => { s.value.setLanguage("hu"); s.update(); });
     assert.equal(s.value.language, "hu"); assert.equal(s.html.lang, "hu"); s.h.dispose(s.ctx);
   }
+});
+
+for (const language of ["en", "hu"]) test(`landing-only switcher selects ${language}, preserved in analysis, Review and after refresh`, () => {
+  const s = providerSetup(language === "hu" ? "en" : "hu"), { h } = s;
+  const App = h.load("src/App.tsx").default;
+  const names = ["LanguageSwitcher", "VideoPlayer", "EventButtons", "EventForm", "EventsPanel", "ReviewControls"];
+  const components = Object.fromEntries(names.map(name => [name, h.load(`src/components/${name}.tsx`).default]));
+  const appCtx = h.context(), videoCtx = h.context(true);
+  let app, tree;
+  const component = name => nodes(tree, node => node.type === components[name])[0];
+  function update() {
+    app = h.render(App, {}, appCtx);
+    const videoProps = nodes(app, node => node.type === components.VideoPlayer)[0].props;
+    tree = h.render(components.VideoPlayer, { ...videoProps, recoveryStore: null }, videoCtx);
+  }
+  update();
+  assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 1);
+  button(s.switcher(), language.toUpperCase()).props.onClick(); s.update(); update();
+  assert.equal(s.value.language, language);
+  nodes(tree, node => node.type === "input")[0].props.onChange({ currentTarget: {
+    files: [{ name: "match.mp4", size: 12, type: "video/mp4" }], value: "",
+  } }); update();
+  nodes(tree, node => node.type === "video")[0].props.onLoadedMetadata(); update();
+  assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 0);
+  const controls = h.render(components.EventButtons, component("EventButtons").props);
+  assert.equal(nodes(controls, node => node.type === components.LanguageSwitcher).length, 0);
+  assert(nodes(controls, node => node.props?.className === "event-action-label").some(node => text(node) === (language === "hu" ? "Passz" : "Pass")));
+  assert(button(controls, language === "hu" ? "Játékosok" : "Players"));
+  component("EventButtons").props.onSelect("custom"); update();
+  component("EventForm").props.onSave(undefined, { type: "custom", description: "Unchanged user text" }); update();
+  component("EventButtons").props.onOpenEvents(); update();
+  component("EventsPanel").props.onStartReview(); update();
+  assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 0);
+  const review = h.render(components.ReviewControls, component("ReviewControls").props);
+  assert.equal(nodes(review, node => node.type === components.LanguageSwitcher).length, 0);
+  assert(button(review, language === "hu" ? "Visszanézés bezárása" : "Exit Review"));
+  component("ReviewControls").props.onExit(); update();
+  component("EventButtons").props.onExit(); update();
+  assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 1);
+  assert.equal(s.value.language, language);
+  h.dispose(videoCtx); h.dispose(appCtx);
+  s.refresh();
+  assert.equal(s.value.language, language); assert.equal(s.html.lang, language);
+  assert.deepEqual(s.writes.filter(([key]) => key === "matchmark-language"), [["matchmark-language", language]]);
+  h.dispose(s.ctx);
 });
 
 test("landing, player validation, EventForm drafts and Review labels update in place between EN and HU", () => {
@@ -171,7 +219,7 @@ function workspace(store, language = "en") {
   };
 }
 
-test("language changes preserve active playback, open panels, Review and canonical autosave content", async () => {
+test("programmatic language updates preserve active playback, panels, Review and autosave despite the landing-only control", async () => {
   let record = null, writes = 0;
   const store = { async load() { return record; }, async save(value) { record = plain(value); writes++; }, async clear() { record = null; } };
   const s = workspace(store); await s.settle(); s.start(); await s.settle();
@@ -197,12 +245,20 @@ test("language changes preserve active playback, open panels, Review and canonic
   s.switchLanguage("en"); await s.settle();
   assert.equal(s.component("ReviewControls").props.index, review.index); assert.equal(s.h.media.currentTime, time);
   assert.deepEqual(record, before); assert.equal(writes, beforeWrites); s.h.dispose(s.ctx);
-  // Same persistent record can be recovered in HU and shown in EN without mutation.
-  const recovered = workspace(store, "hu"); await recovered.settle();
+  // Reload the landing preference independently of recovery/session data.
+  const preference = providerSetup("en");
+  button(preference.switcher(), "HU").props.onClick(); preference.update(); preference.refresh();
+  assert.equal(preference.value.language, "hu");
+  const recovered = workspace(store, preference.value.language); await recovered.settle();
+  const Prompt = recovered.h.load("src/components/SessionRecoveryPrompt.tsx").default;
+  assert(text(recovered.h.render(Prompt, recovered.component("SessionRecoveryPrompt").props)).includes("Korábbi munkamenet található"));
   recovered.component("SessionRecoveryPrompt").props.recover(); recovered.update(); await recovered.settle();
   assert(recovered.component("VideoReattachment")); assert.deepEqual(record.session.events, before.session.events);
+  assert.equal(preference.value.language, "hu");
+  const Reattach = recovered.h.load("src/components/VideoReattachment.tsx").default;
+  assert(button(recovered.h.render(Reattach, recovered.component("VideoReattachment").props), "Videó újracsatolása"));
   const count = writes; recovered.switchLanguage("en"); await recovered.settle(); assert.equal(writes, count);
-  assert.deepEqual(record.session.events, before.session.events); recovered.h.dispose(recovered.ctx);
+  assert.deepEqual(record.session.events, before.session.events); recovered.h.dispose(recovered.ctx); preference.h.dispose(preference.ctx);
 });
 
 test("JSON roundtrips across EN/HU preserve event IDs, values, names and user text in both directions", () => {
