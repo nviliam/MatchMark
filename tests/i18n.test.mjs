@@ -64,7 +64,7 @@ test("provider defaults to EN, exposes an accessible EN/HU switcher, persists on
   assert.equal(button(tree, "EN").props["aria-pressed"], true);
   assert.equal(button(tree, "HU").props["aria-label"], "Magyar");
   button(tree, "HU").props.onClick(); s.update();
-  assert.equal(s.html.lang, "hu"); assert.equal(s.value.t("nav.session"), "Munkamenet");
+  assert.equal(s.html.lang, "hu"); assert.equal(s.value.t("nav.session"), "Elemzés");
   assert.deepEqual(s.writes, [["matchmark-language", "hu"]]);
   button(s.switcher(), "HU").props.onClick(); s.update(); s.update(); assert.equal(s.writes.length, 1);
   // StrictMode effect replay may reapply lang, but must never persist on render.
@@ -112,6 +112,7 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   assert.equal(nodes(controls, node => node.type === components.LanguageSwitcher).length, 0);
   assert(nodes(controls, node => node.props?.className === "event-action-label").some(node => text(node) === (language === "hu" ? "Passz" : "Pass")));
   assert(button(controls, language === "hu" ? "Játékosok" : "Players"));
+  assert(button(controls, language === "hu" ? "Elemzés" : "Session"));
   component("EventButtons").props.onSelect("custom"); update();
   component("EventForm").props.onSave(undefined, { type: "custom", description: "Unchanged user text" }); update();
   component("EventButtons").props.onOpenEvents(); update();
@@ -136,7 +137,7 @@ test("landing, player validation, EventForm drafts and Review labels update in p
   const Picker = h.load("src/components/VideoPicker.tsx").default;
   const pickerProps = { hasVideo: false, importedVideo: null, events: [], playerCount: 0 };
   assert(text(h.render(Picker, pickerProps)).includes("Choose a local video"));
-  setLanguage(h, "hu"); assert(text(h.render(Picker, pickerProps)).includes("Válassz helyi videót"));
+  setLanguage(h, "hu"); assert(text(h.render(Picker, pickerProps)).includes("Válassz videót az elemzéshez"));
   const Players = h.load("src/components/PlayersPanel.tsx").default;
   const props = { players, events: [] }; let tree = h.render(Players, props, ctx);
   nodes(tree, n => n.type === "form")[0].props.onSubmit({ preventDefault() {} }); tree = h.render(Players, props, ctx);
@@ -169,15 +170,22 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   const h = createHarness(); setLanguage(h, "hu");
   const Session = h.load("src/components/SessionPanel.tsx").default;
   const status = h.render(Session, { autosave: { state: "saved", savedAt: "2026-12-01T10:00:00Z" }, exportError: "" });
-  assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Munkamenet exportálása"));
+  assert.equal(text(nodes(status, n => n.type === "h2")[0]), "Elemzés");
+  assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Elemzés exportálása"));
   const Import = h.load("src/components/SessionImport.tsx").default, ctx = h.context(); let tree = h.render(Import, {}, ctx);
+  assert(button(tree, "Korábbi elemzés importálása"));
+  assert.equal(nodes(tree, n => n.type === "input")[0].props["aria-label"], "Elemzés importálása JSON-fájlból");
   await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => "bad JSON" }], value: "" } });
   tree = h.render(Import, {}, ctx); assert(text(tree).includes("hibás JSON-adatot"));
   setLanguage(h, "en"); tree = h.render(Import, {}, ctx); assert(text(tree).includes("invalid JSON")); h.dispose(ctx);
   setLanguage(h, "hu");
   const Prompt = h.load("src/components/SessionRecoveryPrompt.tsx").default;
-  const prompt = h.render(Prompt, { bootstrap: { state: "invalid" } });
-  assert(text(prompt).includes("A mentett munkamenet nem állítható vissza.")); assert(button(prompt, "Visszaállítási másolat törlése"));
+  const promptCtx = h.context(), promptProps = { bootstrap: { state: "invalid" } };
+  let prompt = h.render(Prompt, promptProps, promptCtx);
+  assert(text(prompt).includes("A mentett elemzés nem állítható vissza.")); assert(button(prompt, "Visszaállítási másolat törlése"));
+  button(prompt, "Visszaállítási másolat törlése").props.onClick(); prompt = h.render(Prompt, promptProps, promptCtx);
+  assert(text(prompt).includes("Törlöd a mentett elemzés visszaállítási másolatát, és új elemzést indítasz?"));
+  assert(button(prompt, "Törlés és új elemzés")); h.dispose(promptCtx);
   const Reattach = h.load("src/components/VideoReattachment.tsx").default;
   const reattach = h.render(Reattach, { expected: { fileName: "match.mp4", fileSize: 1, duration: 1 }, events: [] });
   assert(button(reattach, "Videó újracsatolása")); assert.equal(nodes(reattach, n => n.type === "input")[0].props["aria-label"], "Eredeti videó újracsatolása");
@@ -188,6 +196,9 @@ test("How to Use and screenshot preview localize text while retaining the same E
   let guide = h.render(Help, {}, ctx); assert(text(guide).includes("How to use MatchMark"));
   setLanguage(h, "hu"); guide = h.render(Help, {}, ctx);
   assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("Billentyűparancsok és gyors léptetés"));
+  assert(text(guide).includes("6. Elemzés mentése és visszaállítása"));
+  assert(text(guide).includes("az Elemzés exportálása gombbal"));
+  assert(text(guide).includes("a Korábbi elemzés importálása gombbal"));
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const props = nodes(guide, n => n.type === Screenshot)[0].props;
   assert.equal(props.src, "/src/assets/how-to-use/load-video.png"); assert(props.alt.includes("kezdőképernyője"));
@@ -251,7 +262,9 @@ test("programmatic language updates preserve active playback, panels, Review and
   assert.equal(preference.value.language, "hu");
   const recovered = workspace(store, preference.value.language); await recovered.settle();
   const Prompt = recovered.h.load("src/components/SessionRecoveryPrompt.tsx").default;
-  assert(text(recovered.h.render(Prompt, recovered.component("SessionRecoveryPrompt").props)).includes("Korábbi munkamenet található"));
+  const prompt = recovered.h.render(Prompt, recovered.component("SessionRecoveryPrompt").props);
+  assert(text(prompt).includes("Korábbi elemzés található"));
+  assert(button(prompt, "Elemzés visszaállítása")); assert(button(prompt, "Új elemzés indítása"));
   recovered.component("SessionRecoveryPrompt").props.recover(); recovered.update(); await recovered.settle();
   assert(recovered.component("VideoReattachment")); assert.deepEqual(record.session.events, before.session.events);
   assert.equal(preference.value.language, "hu");

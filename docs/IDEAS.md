@@ -158,9 +158,9 @@ balról jobbra. Az új 15 gombos elrendezés böngészős vizuális ellenőrzés
 - [x] A kezdőnézetben egy Resume analysis gombbal lehessen folytatni az elemzést.
 - [x] Resume után a videó a mentett pozícióra térjen vissza, szüneteltetett állapotban.
 - [x] A félkész esemény kitöltött mezői és az eredeti timestamp maradjanak meg.
-- [x] Exit csak nézetváltás legyen; új videó kiválasztása továbbra is resetelje a munkamenetet.
+- [x] Exit csak nézetváltás legyen; új videó kiválasztása továbbra is állítsa alaphelyzetbe az elemzést.
 - [x] A Quick Seek csak az aktív analysis nézetben működjön.
-- [x] A megőrzés első körben az aktuális munkamenetre vonatkozzon; az oldal
+- [x] A megőrzés első körben az aktuális elemzésre vonatkozzon; az oldal
       újratöltése utáni visszaállítás külön későbbi fejlesztés.
 - [x] Böngészőben ellenőrizni az Exit/Resume működését: pozíció és paused állapot,
       mentett események, félkész form, valamint új videó választásakor reset.
@@ -258,7 +258,7 @@ szimulált komponensellenőrzése sikeres. Az új Edit UI valódi böngészős e
 - [x] Delete megerősítés alatt az új action gombok és az Edit ne legyenek elérhetők;
       aktív Edit közben Delete ne legyen elérhető.
 - [x] Exit/Resume őrizze meg a Delete megerősítést ugyanarra az event id-ra.
-      Videócsere vagy lejátszási hiba törölje a megerősítési állapotot a munkamenet resetjével együtt.
+      Videócsere vagy lejátszási hiba törölje a megerősítési állapotot az elemzés alaphelyzetbe állításával együtt.
 - [x] A Delete ne módosítsa a videó currentTime értékét és ne indítson draftot.
 
 Ellenőrzés: megerősített törlés, Cancel/Escape, előző összefoglaló visszaállítása,
@@ -326,7 +326,7 @@ Megvalósult felépítés:
   nem módosítja az eredeti eseménylistát vagy az event objektumokat. A VideoPlayer
   `useMemo`-val számolja a `filteredEvents` értékét, a count ennek a hosszából származik.
   Az 5.3-mal már a Player filtert is figyelembe veszi, és később a Review számára is átadható.
-- Üres munkamenet: `No events yet.`; találat nélküli kombináció: `No events match these filters.`.
+- Üres elemzés: `No events yet.`; találat nélküli kombináció: `No events match these filters.`.
   A click-to-seek továbbra is az eredeti timestampet és a meglévő handlert használja.
 - Ellenőrzés: `npm test` (szűrés, immutabilitás, dinamikus metadata, szimulált panel-lifecycle
   és seek, shortcut/persistence regressziók), lint és build sikeres.
