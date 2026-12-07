@@ -19,7 +19,138 @@ Azóta a kézi JSON export/import és videó-újracsatolás is elkészült (11. 
 Az IndexedDB autosave/recovery azóta implementálva lett (Phase 4, 11.1);
 a kézi JSON export továbbra is hordozható backup. A shortcutkiosztás localStorage-ban marad meg.
 
-## Aktuális állapot – 2026. december 1.
+## Lifecycle UX – Phase C, 2026. december 7.
+
+A `develop` munkapéldányában implementálva, még nem commitolt vagy kiadott változás.
+A Phase A/B módosítások és a meglévő magyar feliratok megmaradtak.
+
+- [x] A fő Exit natív, lokalizált Exit analysis dialogot nyit, biztonságos Cancel fókusszal.
+      Három fő döntés: Export and exit / Exit without exporting / Cancel.
+      A kérdés hordozható JSON backupra vonatkozik; az IndexedDB autosave külön funkció marad.
+- [x] Cancel és Escape megőrzi a videót, committed adatokat, félkész EventFormot, filtert és overlayt.
+      Pending create/edit esetén külön figyelmeztetés jelzi, hogy csak megerősített kilépéskor vész el.
+- [x] Közös, paneltől független `exportCurrentAnalysis()` művelet a panel és Exit számára;
+      ugyanaz a canonical snapshot, serializer, fájlnév és download helper. Draft nem exportálódik.
+      Sikertelen letöltésindításnál a dialog és az elemzés megmarad, retry/Cancel/no-export választható.
+- [x] A `useSessionRecovery.settleForExit()` megvárja a bootstrapot és a legfrissebb committed
+      snapshot meglévő soros autosave műveletét; nincs második persistence mechanizmus.
+      Várakozás közben Finishing local save visszajelzés, Cancel után a késői Exit befejezés érvénytelen.
+- [x] Hiányzó/hibás storage vagy invalid, védett recovery esetén rövid warning és külön Exit anyway
+      kockázatelfogadás kell a backup nélküli kilépéshez. Sikeres JSON export ilyenkor is enged kilépni.
+- [x] Teardown előtt explicit autosave suspend, majd lifecycle cancel/token invalidálás,
+      probe cleanup, pause/detach és az ownership hook által egyszeri aktív URL release.
+      Stale active-video metadata/error callback nem aktiválhat és nem törölhet később adatot.
+      Committed domain és canonical video metadata marad memóriában a következő final commitig;
+      teardown nem ír üres, videó nélküli vagy részleges snapshotot a recoveryre.
+- [x] Exit sosem clear/discard művelet. A legutóbbi sikeres recovery megmarad a landing cardon.
+      Continue → Select video → common finalization csak committed adatot állít vissza,
+      playback position és draft nélkül.
+- [x] Megerősített Exit közvetlenül a teljes landingre visz, természetes fókusszal.
+      Resume analysis, Change video köztes nézet, resumeTime, handler/ref/focus effect,
+      compact picker props/CSS és a kapcsolódó i18n kulcsok eltávolítva.
+- [x] A VideoPicker normál landinget mutat How to Use, Select video és Load analysis funkcióval;
+      a recovery card és Phase A/B candidate flow-k megmaradtak. Új elemzésnél a roster/player
+      allocator megmarad, events/event allocator csak sikeres final commitkor resetelődik.
+- [x] Exit alatt event shortcuts, Quick Seek, háttér Escape és shortcut assignment capture tiltva;
+      a workspace inert. Exit Review továbbra is csak Review-ból lép ki.
+- [x] Session schemaVersion 1, recovery storageVersion 1, DB/store/key, validator, comparison,
+      event/domain modell és localStorage language preference változatlan.
+- [x] ARCHITECTURE, README és a How to Use szükséges kilépési/folytatási instrukciói frissítve.
+      A régi, nem renderelt SessionRecoveryPrompt Phase D cleanupra maradt; a megosztott
+      `.session-import-confirmation` CSS-t a Discard és az új Exit dialog is használja.
+- Ellenőrzés: baseline **260/260**, Phase C után **281/281 teszt sikeres**;
+      21 új Exit integrációs eset és átvezetett Resume regressziók.
+      Lint, build, strict TypeScript és `git diff --check` sikeres.
+- [ ] Manuális browser QA: natív dialog/Tab/Escape/fókusz EN/HU, JSON download siker/hiba,
+      lassú/hibás IndexedDB, Cancel mentés közben, draft/edit megőrzés/eldobás,
+      Exit → full landing → New / Load / recovery Continue, tényleges URL/média cleanup.
+- [ ] `load-video.png` és `session.png` továbbra is elavult. Új Exit dialog screenshot és recovery
+      card capture szükséges Phase D-ben. PNG nem módosult, screenshot nem generálódott.
+- [ ] Phase D: teljes útmutató-/dokumentációfrissítés, megmaradt legacy cleanup és screenshotok.
+
+## Lifecycle UX – Phase B, 2026. december 7. (történeti fázisállapot)
+
+A `develop` munkapéldányában implementálva, még nem commitolt vagy kiadott változás.
+A Phase A módosításai és az elfogadott magyar feliratok megmaradtak.
+
+- [x] Landing-only Load analysis / Elemzés betöltése: natív JSON picker,
+      meglévő read/parse/validate boundary, majd staged `source: "import"` candidate.
+      Valid JSON önmagában nem alkalmaz domain state-et, nem detachol és nem ír recoveryt.
+- [x] Nincs JSON confirmation, imported summary card vagy aktív Session panel import.
+      Az aktív panelben autosave státusz és export maradt.
+- [x] Import és recovery közös Select video → probe → compare → final commit útvonalat használ.
+      Egyezésnél automatikus véglegesítés; nincs metadata táblázat vagy további Continue.
+      Az unknown metadata önmagában nem mismatch; a pure comparison szabályai változatlanok.
+- [x] Mismatchnél rövid warning és pontosan két döntés: Choose another video / Use this video anyway.
+      Az első kap fókuszt, csak az explicit elfogadás commitol eltérő videót.
+      Choose another megőrzi az elemzésjelöltet, az előző probe URL felszabadul.
+- [x] A videó picker bezárása után az elemzésjelölt újrapróbálható marad;
+      explicit Cancel törli, landingre tér vissza és nem változtat domain/recovery adatot.
+      JSON read/schema hiba rövid lokalizált üzenetet kap; a belső structured error code megmarad.
+- [x] Stale JSON A/B read, unmount, stale video callback és ismételt accept/readiness elleni védelem.
+      New video előkészítés lecsatlakoztatja a JSON boundary-t, így egy korábbi read nem léphet közbe.
+      A probe és aktív URL külön tulajdonosnál marad; sikeres aktív URL-allokáció előtt nincs domain apply.
+- [x] Candidate nem triggerel autosave-et; csak final commit után engedélyezett a mentés.
+      A régi rekordot a sikeres, soros save váltja fel, nincs előzetes clear.
+      Session/recovery schema, validator, comparison, language preference változatlan.
+- [x] Exit, Resume, Change video, resumeTime, compact landing és New analysis reset/roster szabályai megmaradtak.
+- [x] Confirmation refs/effectek, summary props/callbackok, megszűnt i18n kulcsok és comparison CSS eltávolítva.
+      A már nem renderelt SessionRecoveryPrompt és a még megosztott discard-dialog CSS Phase D-re maradt.
+- Ellenőrzés: baseline **237/237**, Phase B után **260/260 teszt**; 23 új import integration eset,
+      az előző 33 lifecycle eset és a domain/session regressziók megmaradtak.
+      Lint, build, strict TypeScript és `git diff --check` sikeres.
+- [x] ARCHITECTURE és README célzottan frissítve; How to Use csak a közvetlenül hamis
+      import/reattachment instrukcióknál változott, teljes rewrite és redesign nélkül.
+- [ ] Manuális browser QA: JSON → eredeti videó → automatikus elemzés, mindkét picker Cancel,
+      mismatch/Choose another/Use anyway, billentyűzet/fókusz/Tab, EN/HU, reload és valódi IndexedDB.
+- [ ] `load-video.png` és `session.png` elavult: recovery card/landing-only Load analysis,
+      illetve autosave/export-only panel. Külön import/reattachment screenshot nincs a hat asset között.
+      PNG nem módosult; az alt szövegek a meglévő képeket írják le.
+- [x] Phase C: Exit prompt és Resume/Change video köztes nézet kivezetése.
+- [ ] Phase D: teljes útmutatófrissítés, cleanup, screenshotok és browser QA.
+
+## Lifecycle UX – Phase A, 2026. december 7. (történeti fázisállapot)
+
+A `develop` munkapéldányában implementálva, még nem commitolt vagy kiadott változás.
+A korábbi release-leírások történeti állapotok; az alábbiak a mostani lifecycle-et pontosítják.
+
+- [x] A landing checking, valid/invalid recovery és storage failure mellett is használható;
+      startup recovery modal nem renderelődik. A renderelés és az autosave írásengedélye külön concern.
+- [x] Valid rekordnál landing recovery card: mentési idő, videónév, Continue / Discard;
+      forrása kizárólag a legutóbbi sikeresen betöltött/mentett és validált rekord.
+      Pending write alatt Saving státusz látszik, a korábbi rekord nem állítja magáról, hogy az új revision mentése.
+- [x] Continue csak staged recovery candidate-et készít. A `useAnalysisLifecycle` runtime tokennel,
+      stale callback védelemmel és egyszeri final commit kapuval koordinál; nincs saját validatora,
+      domainmodellje, tárolóadaptere vagy Object URL ownershipje.
+- [x] Recovery véglegesítés: meglévő metadata probe/comparison és explicit elfogadás,
+      majd sikeres aktív URL-allokáció után domain apply + video + analysis + autosave permission.
+      Mismatchhez továbbra is Use this video anyway kell. Cancel/hiba megőrzi a korábbi rekordot.
+- [x] New analysis csak sikeres metadata readiness és aktív URL előkészítés után resetel.
+      A roster/player allocator megmarad, events ürül, event allocator az eddigi szabály szerint resetel.
+      Régi recoveryt nem clear töröl: a committed új elemzés soros autosave put-ja váltja fel.
+- [x] Discard külön natív megerősítés Keep/Discard, Escape és fókusz-visszaadással.
+      Clear nem változtat domain state-et; unchanged snapshot nem írhatja azonnal vissza a rekordot.
+      Invalid recovery inline jelzés és szünetelő autosave, explicit discardig nincs felülírás.
+- [x] Session JSON schemaVersion 1, recovery storageVersion 1 és envelope változatlan.
+      Videó/candidate/token/source/nyelv nem kerül a persistence-be; adapter, validator,
+      történeti player ID-k, allocatorok és serialized write queue megmaradnak.
+- [x] Phase A-ban megmarad a JSON import confirmation, importált analysis card,
+      aktív Session panel import, reattachment Continue, valamint Exit/Resume/Change video.
+- Ellenőrzés: **237/237 teszt sikeres** (33 új lifecycle teszt), lint, build és külön strict
+  TypeScript ellenőrzés sikeres. A baseline előtt csak két stale magyar UI assertion
+  igazodott az elfogadott gombfeliratokhoz; utána a baseline 204/204 volt.
+  Az automatizált tesztek szimulált hooks/media környezetben futnak;
+  elérhető böngésző hiányában a valódi média-/fókusz-/IndexedDB QA hátravan.
+- [x] Phase B: JSON candidate bekötése a közös staged/final commit útvonalra,
+      landing-only import és egyszerűsített reattachment UX (lásd a fenti aktuális állapotot).
+- [x] Phase C: portable JSON backup Exit prompt és Resume/Change video köztes nézet kivezetése.
+- [ ] Phase D: teljes útmutató-/dokumentációfrissítés, cleanup és screenshotok.
+- [ ] Manuális browser QA: valódi IndexedDB + média, picker Cancel, mismatch/Choose another,
+      invalid discard, tárolási hibák, Tab/Escape/fókusz, EN/HU és keskeny viewport.
+- [ ] `load-video.png` elavult az új recovery kártya miatt; `session.png` Autosave blokkja
+      továbbra is újrafelveendő. Screenshot asset nem módosult.
+
+## Korábbi állapot – 2026. december 1.
 
 A persistence Phase 1–4 implementálva; a Phase 4 a `0d2b898` committal mainre és
 Vercel productionbe került. Az EN/HU UI a `develop` munkapéldányában implementálva,

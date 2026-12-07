@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit, cancelExit as cancelAnalysisExit } from "./helpers/exitAnalysis.mjs";
 
-test("panel options, labels and action placement follow metadata, including an added definition", () => {
+test("panel options, labels and action placement follow metadata, including an added definition", async () => {
   const h = createHarness((source, filename) => filename.endsWith("eventDefinitions.ts")
     ? source.replace('  pass: {', '  experimental: { id: "experimental", labelKey: "events.experimental", category: "possession", order: 5, rail: "left", playerRequired: true, fields: [] },\n  pass: {')
     : filename.endsWith("en.ts") ? source.replace('"events.shot": "Shot"', '"events.shot": "Attempt"').replace('"events.pass": "Pass"', '"events.experimental": "New event", "events.pass": "Pass"') : source);
@@ -27,7 +28,7 @@ test("panel options, labels and action placement follow metadata, including an a
   assert(text(buttons).includes("Attempt"));
 });
 
-test("filter state survives panel lifecycle, seek uses exact timestamps, and workflow guards remain intact", () => {
+test("filter state survives panel lifecycle, seek uses exact timestamps, and workflow guards remain intact", async () => {
   const h = createHarness(), ctx = h.context(true);
   const Player = h.load("src/components/VideoPlayer.tsx").default;
   const Panel = h.load("src/components/EventsPanel.tsx").default;
@@ -106,8 +107,8 @@ test("filter state survives panel lifecycle, seek uses exact timestamps, and wor
   component(Buttons).props.onOpenShortcuts(); update();
   open(); assert.equal(component(Panel).props.selectedEventType, "shot");
   component(Buttons).props.onExit(); update();
-  nodes(tree, n => n.type === "button" && text(n) === "Resume analysis")[0].props.onClick(); update();
-  assert(!component(Panel)); open(); count(2); assert.equal(component(Panel).props.selectedPlayerId, 1);
+  cancelAnalysisExit(h, update);
+  assert(component(Panel)); open(); count(2); assert.equal(component(Panel).props.selectedPlayerId, 1);
   close(); open(); count(2); assert.equal(component(Panel).props.selectedPlayerId, 1); close();
   press("h"); assert.equal(component(Form).props.pending.type, "shot");
   assert(component(Buttons).props.eventsDisabled); open(); assert(!component(Panel)); press("Escape");
@@ -116,14 +117,14 @@ test("filter state survives panel lifecycle, seek uses exact timestamps, and wor
   component(Summary).props.onEdit(); update(); open(); assert(!component(Panel)); press("Escape");
   component(Summary).props.onDelete(); update(); open(); assert(!component(Panel));
   component(Delete).props.onConfirm(); update(); open(); count(2); playerFilter("all"); count(3); filter("all"); count(8);
-  filter("shot"); playerFilter("3"); component(Buttons).props.onExit(); update(); upload(); ready(); open();
+  filter("shot"); playerFilter("3"); await confirmExit(h, update); upload(); ready(); open();
   assert.equal(component(Panel).props.selectedEventType, "all"); assert.equal(component(Panel).props.selectedPlayerId, "all"); count(0);
   filter("shot"); playerFilter("2"); nodes(tree, n => n.type === "video")[0].props.onError(); update();
   upload(); ready(); open(); assert.equal(component(Panel).props.selectedEventType, "all"); assert.equal(component(Panel).props.selectedPlayerId, "all");
   h.dispose(ctx); assert.equal(h.listeners.size, 0);
 });
 
-test("player options and selection workflow use the central roster with 18 players and duplicate labels", () => {
+test("player options and selection workflow use the central roster with 18 players and duplicate labels", async () => {
   const roster = Array.from({ length: 18 }, (_, i) => ({ id: i + 100, name: i < 2 ? "Same Player" : "Player " + i, ...(i === 2 ? {} : { number: i < 2 ? 9 : i }) }));
   const h = createHarness();
   const Panel = h.load("src/components/EventsPanel.tsx").default;
@@ -155,7 +156,7 @@ test("player options and selection workflow use the central roster with 18 playe
   assert.equal(JSON.stringify(players), snapshot);
 });
 
-test("unknown players render safely in both the event list and saved summary", () => {
+test("unknown players render safely in both the event list and saved summary", async () => {
   const h = createHarness();
   const List = h.load("src/components/EventList.tsx").default;
   const Summary = h.load("src/components/SavedEventSummary.tsx").default;

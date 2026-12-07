@@ -110,12 +110,12 @@
   color: var(--text-muted);
 }
 
-.video-picker:not(.video-picker-compact) .file-button {
+.video-picker .file-button {
   border-color: var(--accent);
   background: var(--primary-fill);
   color: var(--text-primary);
 }
-.video-picker:not(.video-picker-compact) .file-button:hover {
+.video-picker .file-button:hover {
   background: var(--primary-fill);
   border-color: var(--accent);
 }
@@ -138,24 +138,6 @@
   cursor: pointer;
 }
 
-.video-picker-compact {
-  flex-direction: row;
-  justify-content: space-between;
-  text-align: left;
-  max-width: none;
-  margin: 0;
-  padding: var(--space-6);
-}
-
-.video-picker-compact h2 {
-  font-size: 1rem;
-  letter-spacing: normal;
-}
-
-.video-picker-compact p {
-  font-size: 0.8rem;
-}
-
 .video-picker-copy {
   min-width: 0;
 }
@@ -167,13 +149,13 @@
 }
 
 /* Landing help stays separate from the analysis overlays and their event handling. */
-.video-picker:not(.video-picker-compact) .video-picker-actions {
+.video-picker .video-picker-actions {
   justify-content: center;
   align-items: flex-start;
   width: 100%;
 }
-.video-picker:not(.video-picker-compact) .video-picker-actions > .file-button,
-.video-picker:not(.video-picker-compact) .video-picker-actions > .session-import > button {
+.video-picker .video-picker-actions > .file-button,
+.video-picker .video-picker-actions > .session-import > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -184,7 +166,7 @@
   font-size: 1rem;
   line-height: 1.5;
 }
-.video-picker:not(.video-picker-compact) .video-picker-actions > .session-import {
+.video-picker .video-picker-actions > .session-import {
   margin-bottom: 0;
   min-width: 0;
   max-width: 100%;
@@ -238,27 +220,6 @@
   color: #fff;
 }
 
-.video-picker-compact {
-  padding: 6px 12px;
-  gap: 12px;
-}
-.video-picker-compact .eyebrow,
-.video-picker-compact h2 + p {
-  display: none;
-}
-.video-picker-compact .privacy-note {
-  margin-top: 0;
-  font-size: 0.7rem;
-}
-.video-picker-compact h2 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.video-picker-compact .file-button {
-  padding: 6px 12px;
-  font-size: 0.8rem;
-}
 .tagging-workspace {
   --rail-size: 52px;
   --bottom-rail-height: 56px;
@@ -541,21 +502,22 @@ body:has(.app-analysis) {
   .app-header p {
     font-size: 0.7rem;
   }
-  .video-picker-compact {
-    align-items: flex-start;
-    padding: 6px 8px;
-  }
-  .video-picker-compact .video-picker-copy {
-    flex: 1;
-  }
   .action-rail button {
     padding: 6px 10px;
   }
 }
-.session-export, .session-import, .session-imported {
+.session-export, .session-import {
   display: grid;
   gap: 8px;
   margin-bottom: 12px;
+}
+.landing-recovery, .recovery-preparation {
+  margin-bottom: var(--space-4);
+}
+.landing-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 .language-switcher {
   display: inline-flex;
@@ -647,11 +609,6 @@ body:has(.app-analysis) {
   gap: 12px;
   min-width: 0;
 }
-.session-imported {
-  width: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .video-match-result {
   padding: 12px;
   border: 1px solid var(--border-medium);
@@ -664,21 +621,9 @@ body:has(.app-analysis) {
   margin: 0 0 8px;
   font-size: 1rem;
 }
-.video-match-result:focus-visible,
 .video-reattachment > [role="status"]:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
-}
-.video-match-result dl {
-  font-size: 0.8rem;
-}
-.video-match-result dt {
-  font-weight: 600;
-  margin-top: 8px;
-}
-.video-match-result dd {
-  margin-left: 0;
-  color: var(--text-secondary);
 }
 .video-match-warning {
   border-color: rgb(235 181 71 / 45%);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit } from "./helpers/exitAnalysis.mjs";
 
 function setup() {
   const h = createHarness(), ctx = h.context(true);
@@ -22,7 +23,7 @@ function setup() {
     get tree() { return tree; }, get shortcuts() { return shortcuts; }, get exported() { return exported; } };
 }
 
-test("Events / Players / Shortcuts / Session menu opens exclusive named panels and restores the correct opener focus", () => {
+test("Events / Players / Shortcuts / Session menu opens exclusive named panels and restores the correct opener focus", async () => {
   const s = setup();
   const menu = s.h.render(s.components.EventButtons, s.buttons());
   const controls = nodes(menu, n => n.props?.className === "analysis-controls")[0];
@@ -49,7 +50,7 @@ test("Events / Players / Shortcuts / Session menu opens exclusive named panels a
       assert(!text(panel).includes("Export session"));
     } else {
       assert(!text(panel).includes("Reset to defaults"));
-      assert.equal(nodes(panel, n => n.type === s.components.SessionImport).length, 1);
+      assert.equal(nodes(panel, n => n.type === s.components.SessionImport).length, 0);
     }
     nodes(panel, n => n.props?.className === "panel-close-button")[0].props.onClick(); s.update();
     assert.equal(s.component(name), undefined); assert.deepEqual(focus, ["close", "opener"]);
@@ -65,7 +66,7 @@ test("Events / Players / Shortcuts / Session menu opens exclusive named panels a
   s.h.dispose(s.ctx);
 });
 
-test("Shortcuts editing/reset and capture Escape priority remain intact; Session also keeps Quick Seek active", () => {
+test("Shortcuts editing/reset and capture Escape priority remain intact; Session also keeps Quick Seek active", async () => {
   const s = setup(); s.buttons().onOpenShortcuts(); s.update();
   const panelCtx = s.h.context(); let panel;
   const render = () => panel = s.h.render(s.components.ShortcutsPanel, s.component("ShortcutsPanel").props, panelCtx);
@@ -85,35 +86,16 @@ test("Shortcuts editing/reset and capture Escape priority remain intact; Session
   s.h.dispose(s.ctx); assert.equal(s.h.listeners.size, 0);
 });
 
-test("Session panel exports saved data and imports through existing validation and explicit confirmation", async () => {
-  const s = setup();
-  s.buttons().onSelect("custom"); s.update();
+test("active Session panel offers export and autosave without an import entry point", async () => {
+  const s = setup(); s.buttons().onSelect("custom"); s.update();
   s.component("EventForm").props.onSave(undefined, { type: "custom", description: "Saved event" }); s.update();
-  s.buttons().onOpenSession(); s.update();
-  const panelCtx = s.h.context();
+  s.buttons().onOpenSession(); s.update(); const panelCtx = s.h.context();
   const panel = s.h.render(s.components.SessionPanel, s.component("SessionPanel").props, panelCtx);
+  assert.equal(nodes(panel, n => n.type === s.components.SessionImport).length, 0);
+  assert.equal(s.component("SessionPanel").props.onImportSession, undefined);
+  assert.equal(s.component("SessionImport"), undefined);
   nodes(panel, n => n.type === "button" && text(n) === "Export session")[0].props.onClick(); s.update();
   assert.equal(s.exported.events.length, 1); assert.equal(s.exported.events[0].description, "Saved event");
-  const original = s.exported;
-  const imported = { ...original, events: [{ ...original.events[0], description: "Imported event" }] };
-  const importProps = nodes(panel, n => n.type === s.components.SessionImport)[0].props;
-  const importCtx = s.h.context(); let tree;
-  const render = () => tree = s.h.render(s.components.SessionImport, importProps, importCtx);
-  const read = async content => {
-    await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => content }], value: "" } });
-    render(); s.update();
-  };
-  render(); await read("invalid"); assert(text(tree).includes("invalid JSON")); assert(s.component("SessionPanel"));
-  await read(JSON.stringify(imported)); assert(text(tree).includes("Replace current session?"));
-  assert(s.component("SessionPanel"));
-  nodes(tree, n => n.type === "button" && text(n) === "Cancel")[0].props.onClick(); render(); s.update();
-  assert(s.component("SessionPanel"));
-  s.component("SessionPanel").props.onExportSession(); s.update(); assert.equal(s.exported.events[0].description, "Saved event");
-  await read(JSON.stringify(imported));
-  nodes(tree, n => n.type === "button" && text(n) === "Import session").at(-1).props.onClick(); s.update();
-  assert.equal(s.component("SessionPanel"), undefined); assert.equal(s.component("ShortcutsPanel"), undefined);
-  nodes(s.tree, n => n.type === "button" && text(n) === "Export session")[0].props.onClick(); s.update();
-  assert.equal(s.exported.events[0].description, "Imported event");
-  assert.equal(nodes(s.tree, n => n.type === "video").length, 0);
-  s.h.dispose(importCtx); s.h.dispose(panelCtx); s.h.dispose(s.ctx);
+  s.component("SessionPanel").props.onClose(); s.update(); await confirmExit(s.h, s.update);
+  assert(s.component("SessionImport")); s.h.dispose(panelCtx); s.h.dispose(s.ctx);
 });

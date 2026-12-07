@@ -6,6 +6,7 @@ import { createTranslator } from "../src/i18n/translations.ts";
 import { EVENT_DEFINITIONS, getEventLabel } from "../src/config/eventDefinitions.ts";
 import { createEventDetails, formatEventDetails } from "../src/utils/events.ts";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit } from "./helpers/exitAnalysis.mjs";
 
 const plain = value => JSON.parse(JSON.stringify(value));
 const tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -15,7 +16,7 @@ function setLanguage(h, language) {
     { language, t: h.load("src/i18n/translations.ts").createTranslator(language), setLanguage: () => {} });
 }
 
-test("translation contract covers both languages, interpolation and every domain type/option without translating IDs", () => {
+test("translation contract covers both languages, interpolation and every domain type/option without translating IDs", async () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(hu).sort());
   for (const language of ["en", "hu"]) {
     const t = createTranslator(language);
@@ -57,7 +58,7 @@ function providerSetup(stored, { failRead = false, failWrite = false } = {}) {
     refresh() { h.dispose(ctx); ctx = h.context(); update(); } };
 }
 
-test("provider defaults to EN, exposes an accessible EN/HU switcher, persists only real changes and updates html lang", () => {
+test("provider defaults to EN, exposes an accessible EN/HU switcher, persists only real changes and updates html lang", async () => {
   const s = providerSetup(null);
   assert.equal(s.value.language, "en"); assert.equal(s.html.lang, "en"); assert.deepEqual(s.writes, []);
   let tree = s.switcher(); assert.equal(tree.props.role, "group"); assert.equal(tree.props["aria-label"], "Interface language");
@@ -74,7 +75,7 @@ test("provider defaults to EN, exposes an accessible EN/HU switcher, persists on
   s.h.dispose(s.ctx);
 });
 
-test("stored HU is restored; missing/invalid/denied localStorage falls back to English without browser-language detection", () => {
+test("stored HU is restored; missing/invalid/denied localStorage falls back to English without browser-language detection", async () => {
   for (const stored of [null, "", "de", "HU", "hu"]) {
     const s = providerSetup(stored);
     assert.equal(s.value.language, stored === "hu" ? "hu" : "en"); assert.equal(s.writes.length, 0); s.h.dispose(s.ctx);
@@ -86,7 +87,7 @@ test("stored HU is restored; missing/invalid/denied localStorage falls back to E
   }
 });
 
-for (const language of ["en", "hu"]) test(`landing-only switcher selects ${language}, preserved in analysis, Review and after refresh`, () => {
+for (const language of ["en", "hu"]) test(`landing-only switcher selects ${language}, preserved in analysis, Review and after refresh`, async () => {
   const s = providerSetup(language === "hu" ? "en" : "hu"), { h } = s;
   const App = h.load("src/App.tsx").default;
   const names = ["LanguageSwitcher", "VideoPlayer", "EventButtons", "EventForm", "EventsPanel", "ReviewControls"];
@@ -98,6 +99,7 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
     app = h.render(App, {}, appCtx);
     const videoProps = nodes(app, node => node.type === components.VideoPlayer)[0].props;
     tree = h.render(components.VideoPlayer, { ...videoProps, recoveryStore: null }, videoCtx);
+    return tree;
   }
   update();
   assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 1);
@@ -122,7 +124,7 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   assert.equal(nodes(review, node => node.type === components.LanguageSwitcher).length, 0);
   assert(button(review, language === "hu" ? "Visszanézés bezárása" : "Exit Review"));
   component("ReviewControls").props.onExit(); update();
-  component("EventButtons").props.onExit(); update();
+  await confirmExit(h, update);
   assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 1);
   assert.equal(s.value.language, language);
   h.dispose(videoCtx); h.dispose(appCtx);
@@ -132,10 +134,10 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   h.dispose(s.ctx);
 });
 
-test("landing, player validation, EventForm drafts and Review labels update in place between EN and HU", () => {
+test("landing, player validation, EventForm drafts and Review labels update in place between EN and HU", async () => {
   const h = createHarness(), ctx = h.context(), players = [{ id: 2, name: "Player name", number: 9 }];
   const Picker = h.load("src/components/VideoPicker.tsx").default;
-  const pickerProps = { hasVideo: false, importedVideo: null, events: [], playerCount: 0 };
+  const pickerProps = { hasVideo: false };
   assert(text(h.render(Picker, pickerProps)).includes("Choose a local video"));
   setLanguage(h, "hu"); assert(text(h.render(Picker, pickerProps)).includes("Válassz videót az elemzéshez"));
   const Players = h.load("src/components/PlayersPanel.tsx").default;
@@ -155,7 +157,7 @@ test("landing, player validation, EventForm drafts and Review labels update in p
   assert(text(review).includes("Labdaszerzés")); assert(button(review, "Visszanézés bezárása")); assert(text(review).includes("Player name"));
 });
 
-test("shortcut capture errors retain stable event IDs and localize again when language changes", () => {
+test("shortcut capture errors retain stable event IDs and localize again when language changes", async () => {
   const h = createHarness(), ctx = h.context(), Panel = h.load("src/components/ShortcutsPanel.tsx").default;
   const props = { shortcuts: h.load("src/config/eventShortcuts.ts").DEFAULT_EVENT_SHORTCUTS };
   let tree = h.render(Panel, props, ctx);
@@ -171,13 +173,13 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   const Session = h.load("src/components/SessionPanel.tsx").default;
   const status = h.render(Session, { autosave: { state: "saved", savedAt: "2026-12-01T10:00:00Z" }, exportError: "" });
   assert.equal(text(nodes(status, n => n.type === "h2")[0]), "Elemzés");
-  assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Elemzés exportálása"));
+  assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Elemzés mentése"));
   const Import = h.load("src/components/SessionImport.tsx").default, ctx = h.context(); let tree = h.render(Import, {}, ctx);
-  assert(button(tree, "Korábbi elemzés importálása"));
-  assert.equal(nodes(tree, n => n.type === "input")[0].props["aria-label"], "Elemzés importálása JSON-fájlból");
+  assert(button(tree, "Elemzés betöltése"));
+  assert.equal(nodes(tree, n => n.type === "input")[0].props["aria-label"], "Elemzés betöltése JSON-fájlból");
   await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => "bad JSON" }], value: "" } });
-  tree = h.render(Import, {}, ctx); assert(text(tree).includes("hibás JSON-adatot"));
-  setLanguage(h, "en"); tree = h.render(Import, {}, ctx); assert(text(tree).includes("invalid JSON")); h.dispose(ctx);
+  tree = h.render(Import, {}, ctx); assert(text(tree).includes("Az elemzés nem tölthető be."));
+  setLanguage(h, "en"); tree = h.render(Import, {}, ctx); assert(text(tree).includes("This analysis could not be loaded.")); h.dispose(ctx);
   setLanguage(h, "hu");
   const Prompt = h.load("src/components/SessionRecoveryPrompt.tsx").default;
   const promptCtx = h.context(), promptProps = { bootstrap: { state: "invalid" } };
@@ -188,17 +190,17 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   assert(button(prompt, "Törlés és új elemzés")); h.dispose(promptCtx);
   const Reattach = h.load("src/components/VideoReattachment.tsx").default;
   const reattach = h.render(Reattach, { expected: { fileName: "match.mp4", fileSize: 1, duration: 1 }, events: [] });
-  assert(button(reattach, "Videó újracsatolása")); assert.equal(nodes(reattach, n => n.type === "input")[0].props["aria-label"], "Eredeti videó újracsatolása");
+  assert(button(reattach, "Videó kiválasztása")); assert.equal(nodes(reattach, n => n.type === "input")[0].props["aria-label"], "Eredeti videó kiválasztása");
 });
 
-test("How to Use and screenshot preview localize text while retaining the same English image assets and open state", () => {
+test("How to Use and screenshot preview localize text while retaining the same English image assets and open state", async () => {
   const h = createHarness(), ctx = h.context(), Help = h.load("src/components/HowToUsePanel.tsx").default;
   let guide = h.render(Help, {}, ctx); assert(text(guide).includes("How to use MatchMark"));
   setLanguage(h, "hu"); guide = h.render(Help, {}, ctx);
   assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("Billentyűparancsok és gyors léptetés"));
   assert(text(guide).includes("6. Elemzés mentése és visszaállítása"));
-  assert(text(guide).includes("az Elemzés exportálása gombbal"));
-  assert(text(guide).includes("a Korábbi elemzés importálása gombbal"));
+  assert(text(guide).includes("az Elemzés mentése gombbal"));
+  assert(text(guide).includes("válaszd az Elemzés betöltése gombot"));
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const props = nodes(guide, n => n.type === Screenshot)[0].props;
   assert.equal(props.src, "/src/assets/how-to-use/load-video.png"); assert(props.alt.includes("kezdőképernyője"));
@@ -215,7 +217,7 @@ test("How to Use and screenshot preview localize text while retaining the same E
 
 function workspace(store, language = "en") {
   const h = createHarness(), ctx = h.context(true); setLanguage(h, language);
-  const names = ["VideoPlayer", "EventButtons", "EventForm", "EventsPanel", "SessionPanel", "ReviewControls", "SessionRecoveryPrompt", "VideoReattachment"];
+  const names = ["VideoPlayer", "EventButtons", "EventForm", "EventsPanel", "SessionPanel", "ReviewControls", "LandingRecoveryCard", "VideoReattachment"];
   const components = Object.fromEntries(names.map(name => [name, h.load(`src/components/${name}.tsx`).default]));
   let active = false, tree;
   const update = () => tree = h.render(components.VideoPlayer, { isAnalysisActive: active, onAnalysisActiveChange: value => active = value,
@@ -261,20 +263,20 @@ test("programmatic language updates preserve active playback, panels, Review and
   button(preference.switcher(), "HU").props.onClick(); preference.update(); preference.refresh();
   assert.equal(preference.value.language, "hu");
   const recovered = workspace(store, preference.value.language); await recovered.settle();
-  const Prompt = recovered.h.load("src/components/SessionRecoveryPrompt.tsx").default;
-  const prompt = recovered.h.render(Prompt, recovered.component("SessionRecoveryPrompt").props);
-  assert(text(prompt).includes("Korábbi elemzés található"));
-  assert(button(prompt, "Elemzés visszaállítása")); assert(button(prompt, "Új elemzés indítása"));
-  recovered.component("SessionRecoveryPrompt").props.recover(); recovered.update(); await recovered.settle();
+  const Card = recovered.h.load("src/components/LandingRecoveryCard.tsx").default;
+  const card = recovered.h.render(Card, recovered.component("LandingRecoveryCard").props);
+  assert(text(card).includes("Legutóbb automatikusan mentett elemzés"));
+  assert(button(card, "Folytatás")); assert(button(card, "Elvetés"));
+  recovered.component("LandingRecoveryCard").props.recover(); recovered.update(); await recovered.settle();
   assert(recovered.component("VideoReattachment")); assert.deepEqual(record.session.events, before.session.events);
   assert.equal(preference.value.language, "hu");
   const Reattach = recovered.h.load("src/components/VideoReattachment.tsx").default;
-  assert(button(recovered.h.render(Reattach, recovered.component("VideoReattachment").props), "Videó újracsatolása"));
+  assert(button(recovered.h.render(Reattach, recovered.component("VideoReattachment").props), "Videó kiválasztása"));
   const count = writes; recovered.switchLanguage("en"); await recovered.settle(); assert.equal(writes, count);
   assert.deepEqual(record.session.events, before.session.events); recovered.h.dispose(recovered.ctx); preference.h.dispose(preference.ctx);
 });
 
-test("JSON roundtrips across EN/HU preserve event IDs, values, names and user text in both directions", () => {
+test("JSON roundtrips across EN/HU preserve event IDs, values, names and user text in both directions", async () => {
   const h = createHarness(), utils = h.load("src/utils/session.ts"), validator = h.load("src/utils/sessionImport.ts");
   const session = utils.createSessionSnapshot({ createdAt: "2026-12-01T10:00:00Z", exportedAt: "2026-12-01T10:01:00Z",
     video: { fileName: "meccs.mp4", fileSize: 12, duration: 50 }, nextPlayerId: 8, nextEventId: 5,

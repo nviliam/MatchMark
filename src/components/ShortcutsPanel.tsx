@@ -13,9 +13,10 @@ type Props = {
   shortcuts: EventShortcuts;
   onChange: (shortcuts: EventShortcuts) => void;
   onClose: () => void;
+  disabled?: boolean;
 };
 
-export default function ShortcutsPanel({ shortcuts, onChange, onClose }: Props) {
+export default function ShortcutsPanel({ shortcuts, onChange, onClose, disabled = false }: Props) {
   const { t } = useTranslation();
   const [waitingFor, setWaitingFor] = useState<EventType | null>(null);
   const [error, setError] = useState<string | { key: string; event: EventType }>("");
@@ -24,7 +25,7 @@ export default function ShortcutsPanel({ shortcuts, onChange, onClose }: Props) 
   useEffect(() => { closeButtonRef.current?.focus(); }, []);
 
   useEffect(() => {
-    if (!waitingFor) return;
+    if (!waitingFor || disabled) return;
     const eventType = waitingFor;
 
     function captureKey(event: KeyboardEvent) {
@@ -65,7 +66,7 @@ export default function ShortcutsPanel({ shortcuts, onChange, onClose }: Props) 
 
     window.addEventListener("keydown", captureKey, true);
     return () => window.removeEventListener("keydown", captureKey, true);
-  }, [waitingFor, shortcuts, onChange]);
+  }, [waitingFor, shortcuts, onChange, disabled]);
 
   function resetDefaults() {
     setWaitingFor(null);

@@ -22,40 +22,26 @@ function importSetup() {
   return { read, update, applied, dispose: () => h.dispose(ctx), get tree() { return tree; } };
 }
 
-test("import confirmation uses a named native modal with Cancel autofocus and isolated Escape cancellation", async () => {
-  const s = importSetup(); await s.read();
-  const dialog = nodes(s.tree, n => n.type === "dialog")[0];
-  assert.equal(dialog.props["aria-modal"], "true");
-  assert.equal(text(nodes(dialog, n => n.props?.id === dialog.props["aria-labelledby"])[0]), "Replace current session?");
-  assert(text(nodes(dialog, n => n.props?.id === dialog.props["aria-describedby"])[0]).includes("replace the current events"));
-  const cancel = nodes(dialog, n => n.type === "button" && text(n) === "Cancel")[0];
-  assert.equal(cancel.props.autoFocus, true);
-  assert(cancel.props.ref);
-  let stopped = false, prevented = false;
-  dialog.props.onKeyDown({ stopPropagation() { stopped = true; } });
-  assert(stopped);
-  dialog.props.onCancel({ preventDefault() { prevented = true; }, stopPropagation() {} }); s.update();
-  assert(prevented);
-  assert.equal(nodes(s.tree, n => n.type === "dialog").length, 0);
-  const launcher = nodes(s.tree, n => n.type === "button")[0];
-  assert.equal(launcher.props.disabled, false);
-  assert(launcher.props.ref);
-  assert.equal(s.applied.length, 0);
-  await s.read();
+test("landing JSON selection stages validated data through named controls without a modal", async () => {
+  const s = importSetup();
+  const launcher = nodes(s.tree, n => n.type === "button" && text(n) === "Load analysis")[0];
+  assert(launcher.props.ref); assert.equal(launcher.props.type, "button");
+  const input = nodes(s.tree, n => n.type === "input")[0];
+  assert.equal(input.props["aria-label"], "Load analysis JSON"); assert.equal(input.props.accept, ".json,application/json");
+  await s.read(); assert.equal(s.applied.length, 1);
+  assert.equal(nodes(s.tree, n => n.type === "dialog").length, 0); s.dispose();
+});
+test("Cancel during JSON reading prevents a late result from staging and restores the named launcher", async () => {
+  const s = importSetup(); let returned = 0;
+  nodes(s.tree, n => n.type === "button")[0].props.ref.current = { focus() { returned++; } };
+  const pending = s.read(); s.update();
+  assert(nodes(s.tree, n => n.props?.role === "status")[0]);
   nodes(s.tree, n => n.type === "button" && text(n) === "Cancel")[0].props.onClick(); s.update();
-  assert.equal(s.applied.length, 0);
-  s.dispose();
-});
-
-test("native import confirmation still applies only on explicit Import", async () => {
-  const s = importSetup(); await s.read();
-  const dialog = nodes(s.tree, n => n.type === "dialog")[0];
-  nodes(dialog, n => n.type === "button" && text(n) === "Import session")[0].props.onClick(); s.update();
-  assert.equal(s.applied.length, 1);
+  await pending; assert.equal(s.applied.length, 0);
   assert.equal(nodes(s.tree, n => n.type === "dialog").length, 0);
-  s.dispose();
+  assert.equal(nodes(s.tree, n => n.type === "button" && text(n) === "Load analysis")[0].props.disabled, false); s.dispose();
+  assert.equal(returned, 1);
 });
-
 test("player validation marks only the invalid input and links its stable error description", () => {
   const h = createHarness(), ctx = h.context();
   const Component = h.load("src/components/PlayersPanel.tsx").default;
@@ -101,28 +87,25 @@ test("Saved status region contains only confirmation text while Edit and Delete 
   assert.deepEqual(nodes(tree, n => n.type === "button").map(text), ["Edit", "Delete"]);
 });
 
-for (const duration of [100, 50]) test(`reattach ${duration === 100 ? "match" : "mismatch"} exposes explicit reading/result/return focus targets`, () => {
-  const h = createHarness(), ctx = h.context();
-  const Component = h.load("src/components/VideoReattachment.tsx").default;
-  const expected = { fileName: "match.mp4", fileSize: 123, duration: 100 };
-  let tree, attached = 0;
-  const update = () => tree = h.render(Component, { expected, events: [], onAttach() { attached++; } }, ctx);
-  update();
-  const launcherRef = nodes(tree, n => n.type === "button")[0].props.ref;
-  nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: {
-    files: [{ name: "match.mp4", type: "video/mp4", size: 123 }], value: "match.mp4",
-  } }); update();
-  const reading = nodes(tree, n => n.props?.role === "status")[0];
-  assert.equal(reading.props.tabIndex, -1); assert(reading.props.ref);
+for (const duration of [100, 50]) test(`reattach ${duration === 100 ? "match" : "mismatch"} provides reading feedback and safe decision controls`, () => {
+  const h = createHarness(), ctx = h.context(), Component = h.load("src/components/VideoReattachment.tsx").default;
+  const expected = { fileName: "match.mp4", fileSize: 123, duration: 100 }; let tree, attached = 0;
+  const update = () => tree = h.render(Component, { expected, events: [], onCancel() {}, onAttach() { attached++; return true; } }, ctx);
+  update(); const launcherRef = nodes(tree, n => n.type === "button")[0].props.ref;
+  nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ name: "match.mp4", type: "video/mp4", size: 123 }], value: "" } }); update();
+  const reading = nodes(tree, n => n.props?.role === "status")[0]; assert.equal(reading.props.tabIndex, -1); assert(reading.props.ref);
   nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata({ currentTarget: { duration } }); update();
-  const result = nodes(tree, n => n.props?.className?.includes("video-match-result"))[0];
-  assert.equal(result.props.tabIndex, -1); assert(result.props.ref);
-  assert(nodes(result, n => n.props?.id === result.props["aria-describedby"])[0]);
-  assert.equal(result.props.role, undefined);
-  assert.equal(nodes(tree, n => n.type === "button" && text(n) === (duration === 100 ? "Continue analysis" : "Use this video anyway")).length, 1);
-  nodes(tree, n => n.type === "button" && text(n) === "Cancel")[0].props.onClick(); update();
-  assert.equal(nodes(tree, n => n.type === "button")[0].props.ref, launcherRef);
-  assert.equal(attached, 0);
+  assert.equal(nodes(tree, n => n.type === "dl").length, 0);
+  assert.equal(nodes(tree, n => n.type === "button" && text(n) === "Continue analysis").length, 0);
+  if (duration === 100) { assert.equal(attached, 1); assert.equal(nodes(tree, n => n.props?.className?.includes("video-match-result")).length, 0); }
+  else {
+    assert.equal(attached, 0);
+    const warning = nodes(tree, n => n.props?.className?.includes("video-match-result"))[0];
+    assert(nodes(warning, n => n.props?.id === warning.props["aria-labelledby"])[0]);
+    const choices = nodes(warning, n => n.type === "button"); assert.deepEqual(choices.map(text), ["Choose another video", "Use this video anyway"]);
+    assert(choices[0].props.ref); assert.equal(choices[1].props.autoFocus, undefined);
+    choices[0].props.onClick(); update(); assert.equal(nodes(tree, n => n.type === "button")[0].props.ref, launcherRef);
+  }
   h.dispose(ctx);
 });
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit, cancelExit } from "./helpers/exitAnalysis.mjs";
 
 function setup() {
   let fail = false, serial = 0, active = false, tree, exported;
@@ -29,9 +30,7 @@ function setup() {
     update();
   };
   const ready = () => { video().props.onLoadedMetadata(); update(); };
-  const resume = () => {
-    nodes(tree, node => node.type === "button" && text(node) === "Resume analysis")[0].props.onClick(); update();
-  };
+
   const snapshot = () => {
     component("EventButtons").props.onOpenSession(); update();
     component("SessionPanel").props.onExportSession(); update();
@@ -49,6 +48,9 @@ function setup() {
   component("EventButtons").props.onSelect("goal"); update();
   component("EventForm").props.onSave(player.id, { type: "goal" }); update();
   const before = snapshot();
+  // The initial probe has been released; the independently owned active URL lives on.
+  assert.deepEqual(released, ["blob:video-1"]);
+  released.length = 0;
   component("EventButtons").props.onOpenEvents(); update();
   component("EventsPanel").props.onEventTypeChange("goal");
   component("EventsPanel").props.onPlayerChange(player.id); update();
@@ -56,57 +58,38 @@ function setup() {
   component("EventButtons").props.onSelect("shot"); update();
   const pending = component("EventForm").props.pending;
   component("EventButtons").props.onExit(); update();
-  return { h, ctx, released, before, pending, update, component, video, select, ready, resume, snapshot,
+  return { h, ctx, released, before, pending, update, component, video, select, ready, snapshot,
     failNext: () => { fail = true; }, get tree() { return tree; } };
 }
 
-test("failed normal video URL creation preserves the session, video, filters and suspended draft", () => {
+test("Exit Cancel preserves video, filters, committed data and the unfinished event", () => {
   const s = setup();
-  try {
-    const oldVideo = s.video();
-    s.failNext();
-    assert.doesNotThrow(() => s.select());
-    assert.equal(s.video().props.src, oldVideo.props.src);
-    assert.equal(s.video().key, oldVideo.key);
-    assert.deepEqual(s.released, []);
-    assert(text(s.tree).includes("Your current session has been kept"));
-    assert.equal(s.component("EventForm").props.pending, s.pending);
-    assert.equal(s.component("EventForm").props.disabled, true);
-    assert(text(s.tree).includes("old.mp4"));
-    s.resume();
-    assert.equal(s.h.media.currentTime, 24.5);
-    assert.equal(s.component("EventForm").props.disabled, false);
-    s.component("EventForm").props.onCancel(); s.update();
-    assert.deepEqual(s.snapshot(), s.before);
-    s.component("EventButtons").props.onOpenEvents(); s.update();
-    const panel = s.component("EventsPanel").props;
-    assert.equal(panel.selectedEventType, "goal");
-    assert.equal(panel.selectedPlayerId, s.before.events[0].playerId);
-    assert.equal(JSON.stringify(panel.events), JSON.stringify(s.before.events));
-    assert.deepEqual(s.released, []);
-  } finally { s.h.dispose(s.ctx); }
-  assert.deepEqual(s.released, ["blob:video-1"]);
+  const old = s.video(), pending = s.pending;
+  assert.equal(s.component("EventForm").props.pending, pending); assert(s.component("EventForm").props.disabled);
+  cancelExit(s.h, s.update);
+  assert.equal(s.video().props.src, old.props.src); assert.equal(s.component("EventForm").props.pending, pending);
+  assert(!s.component("EventForm").props.disabled); assert.deepEqual(s.released, []);
+  s.component("EventForm").props.onCancel(); s.update(); assert.deepEqual(s.snapshot(), s.before);
+  s.component("EventButtons").props.onOpenEvents(); s.update();
+  assert.equal(s.component("EventsPanel").props.selectedEventType, "goal");
+  assert.equal(s.component("EventsPanel").props.selectedPlayerId, s.before.events[0].playerId);
+  s.h.dispose(s.ctx); assert.deepEqual(s.released, ["blob:video-2"]);
 });
 
-test("successful normal video selection resets analysis and releases the old URL while preserving the roster", () => {
-  const s = setup();
-  try {
-    s.select();
-    assert.equal(s.video().props.src, "blob:video-2");
-    assert.deepEqual(s.released, ["blob:video-1"]);
-    assert.equal(s.component("EventForm"), undefined);
-    assert.equal(nodes(s.tree, node => node.type === "button" && text(node) === "Resume analysis").length, 0);
-    s.ready();
-    const after = s.snapshot();
-    assert.deepEqual(after.events, []);
-    assert.deepEqual(after.players, s.before.players);
-    assert.equal(after.nextPlayerId, s.before.nextPlayerId);
-    assert.equal(after.nextEventId, 1);
-    assert.equal(after.video.fileName, "new.mp4");
-    s.component("EventButtons").props.onOpenEvents(); s.update();
-    const panel = s.component("EventsPanel").props;
-    assert.equal(panel.selectedEventType, "all");
-    assert.equal(panel.selectedPlayerId, "all");
-  } finally { s.h.dispose(s.ctx); }
-  assert.deepEqual(s.released, ["blob:video-1", "blob:video-2"]);
+test("confirmed Exit releases video; successful New resets events and retains roster policy", async () => {
+  const s = setup(); await confirmExit(s.h, s.update);
+  assert.equal(s.video(), undefined); assert.equal(s.component("EventForm"), undefined);
+  assert.deepEqual(s.released, ["blob:video-2"]);
+  s.select(); assert.equal(s.video().props.src, "blob:video-3");
+  assert.equal(s.component("EventForm"), undefined);
+  assert.equal(nodes(s.tree, n => n.type === "button" && text(n) === "Resume analysis").length, 0);
+  s.ready(); assert.equal(s.video().props.src, "blob:video-4");
+  const after = s.snapshot();
+  assert.deepEqual(after.events, []); assert.deepEqual(after.players, s.before.players);
+  assert.equal(after.nextPlayerId, s.before.nextPlayerId); assert.equal(after.nextEventId, 1);
+  assert.equal(after.video.fileName, "new.mp4");
+  s.component("EventButtons").props.onOpenEvents(); s.update();
+  assert.equal(s.component("EventsPanel").props.selectedEventType, "all");
+  assert.equal(s.component("EventsPanel").props.selectedPlayerId, "all");
+  s.h.dispose(s.ctx); assert.deepEqual(s.released, ["blob:video-2", "blob:video-3", "blob:video-4"]);
 });

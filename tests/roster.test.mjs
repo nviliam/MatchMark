@@ -4,8 +4,9 @@ import { DEFAULT_PLAYERS } from "../src/data/players.ts";
 import { appendPlayer, updatePlayer, removePlayer, getPlayerEventCount, PLAYER_NAME_MAX_LENGTH, validatePlayerInput } from "../src/utils/roster.ts";
 import { formatPlayerLabel } from "../src/utils/players.ts";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit } from "./helpers/exitAnalysis.mjs";
 
-test("player input trims names, accepts accents/apostrophes/hyphens, and permits an absent shirt number", () => {
+test("player input trims names, accepts accents/apostrophes/hyphens, and permits an absent shirt number", async () => {
   assert.deepEqual(validatePlayerInput("  Kiss P\u00e9ter  ", "18"), { ok: true, value: { name: "Kiss P\u00e9ter", number: 18 } });
   for (const name of ["Nagy-Kiss Anna", "O'Connor", "Kiss P\u00e9ter", "A".repeat(PLAYER_NAME_MAX_LENGTH)]) {
     assert.deepEqual(validatePlayerInput(name, "  "), { ok: true, value: { name } });
@@ -13,14 +14,14 @@ test("player input trims names, accepts accents/apostrophes/hyphens, and permits
   assert.equal(formatPlayerLabel(validatePlayerInput("Kiss P\u00e9ter", "").value), "Kiss P\u00e9ter");
 });
 
-test("empty or overlong names are rejected", () => {
+test("empty or overlong names are rejected", async () => {
   for (const name of ["", "   ", "\t\n", "A".repeat(PLAYER_NAME_MAX_LENGTH + 1)]) {
     const result = validatePlayerInput(name, "18");
     assert.equal(result.ok, false); assert(result.error);
   }
 });
 
-test("shirt numbers must be whole numbers from 0 through 99 when supplied", () => {
+test("shirt numbers must be whole numbers from 0 through 99 when supplied", async () => {
   for (const number of ["-1", "3.5", "100", "abc", "NaN", "Infinity", "1e1", "0x10", "+3"]) {
     assert.equal(validatePlayerInput("Player", number).ok, false, number);
   }
@@ -29,7 +30,7 @@ test("shirt numbers must be whole numbers from 0 through 99 when supplied", () =
   }
 });
 
-test("numeric IDs are independent of position, names and shirt numbers; seed and existing objects remain untouched", () => {
+test("numeric IDs are independent of position, names and shirt numbers; seed and existing objects remain untouched", async () => {
   assert(Object.isFrozen(DEFAULT_PLAYERS)); assert(DEFAULT_PLAYERS.every(Object.isFrozen));
   const snapshot = JSON.stringify(DEFAULT_PLAYERS);
   assert.equal(appendPlayer([], { name: "First" }, 1)[0].id, 1);
@@ -43,7 +44,7 @@ test("numeric IDs are independent of position, names and shirt numbers; seed and
   assert.equal(JSON.stringify(DEFAULT_PLAYERS), snapshot);
 });
 
-test("Players form shows textual validation, adds valid input, resets fields and supports duplicate submissions", () => {
+test("Players form shows textual validation, adds valid input, resets fields and supports duplicate submissions", async () => {
   const h = createHarness(), ctx = h.context(), Panel = h.load("src/components/PlayersPanel.tsx").default;
   let players = [], tree, closed = false, nextId = 1;
   const update = () => tree = h.render(Panel, { players, onClose: () => closed = true, onAdd: (name, number) => {
@@ -93,13 +94,13 @@ function setup() {
   const press = (key, extra) => { h.press(key, extra); update(); };
   const upload = () => { nodes(tree, n => n.type === "input" && n.props.type === "file")[0].props.onChange({ currentTarget: { files: [{ type: "video/mp4", name: "match.mp4" }], value: "match.mp4" } }); update(); };
   const ready = () => { nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata(); update(); };
-  const resume = () => { nodes(tree, n => n.type === "button" && text(n) === "Resume analysis")[0].props.onClick(); update(); };
+  const startNew = () => { upload(); ready(); };
   update(); upload(); ready();
-  return { h, ctx, components, component, update, buttons, open, roster, close, add, press, upload, ready, resume,
+  return { h, ctx, components, component, update, buttons, open, roster, close, add, press, upload, ready, startNew,
     get tree() { return tree; }, dispose: () => h.dispose(ctx) };
 }
 
-test("runtime roster starts from independent demo objects and persists across close, Exit/Resume, video replacement and error", () => {
+test("runtime roster starts from independent demo objects and persists across close, Exit/New, video replacement and error", async () => {
   const s = setup(); s.open();
   const seed = s.h.load("src/data/players.ts").DEFAULT_PLAYERS;
   assert.equal(JSON.stringify(s.roster()), JSON.stringify(seed)); assert.notEqual(s.roster(), seed);
@@ -111,10 +112,10 @@ test("runtime roster starts from independent demo objects and persists across cl
   s.press("Escape"); assert(!s.component("PlayersPanel")); s.open(); assert.equal(s.roster(), roster);
   s.buttons().onOpenShortcuts(); s.update(); assert(s.component("ShortcutsPanel")); assert(!s.component("PlayersPanel"));
   s.open(); assert(!s.component("ShortcutsPanel"));
-  s.h.media.currentTime = 42.5; s.buttons().onExit(); s.update(); assert(!s.component("PlayersPanel"));
-  s.resume(); assert(!s.component("PlayersPanel")); assert.equal(s.h.media.currentTime, 42.5); assert(s.h.media.paused);
+  s.h.media.currentTime = 42.5; await confirmExit(s.h, s.update); assert(!s.component("PlayersPanel"));
+  s.startNew(); assert(!s.component("PlayersPanel")); assert.equal(s.h.media.currentTime, 0); assert(s.h.media.paused);
   s.open(); assert.equal(s.roster(), roster);
-  s.buttons().onExit(); s.update(); s.upload(); s.ready(); s.open(); assert.equal(s.roster(), roster);
+  await confirmExit(s.h, s.update); s.upload(); s.ready(); s.open(); assert.equal(s.roster(), roster);
   nodes(s.tree, n => n.type === "video")[0].props.onError(); s.update();
   assert(!s.component("PlayersPanel")); s.upload(); s.ready(); s.open(); assert.equal(s.roster(), roster);
   assert.equal(JSON.stringify(seed), original);
@@ -125,7 +126,7 @@ test("runtime roster starts from independent demo objects and persists across cl
   reload.dispose(); s.dispose();
 });
 
-test("new players flow immediately through filters, metadata workflow, Saved, Events, Edit and Review without changing event data", () => {
+test("new players flow immediately through filters, metadata workflow, Saved, Events, Edit and Review without changing event data", async () => {
   const s = setup(); s.open(); s.add("Kiss P\u00e9ter", "18"); s.add("No number");
   const roster = s.roster(), player = roster.at(-1);
   s.buttons().onOpenEvents(); s.update();
@@ -162,7 +163,7 @@ test("new players flow immediately through filters, metadata workflow, Saved, Ev
   s.press("Escape"); s.open(); assert.equal(s.roster(), roster); s.dispose(); s.h.dispose(fctx);
 });
 
-test("Players is guarded during drafts/Edit/Delete, overlays exclude each other, and event shortcuts cannot run during roster entry", () => {
+test("Players is guarded during drafts/Edit/Delete, overlays exclude each other, and event shortcuts cannot run during roster entry", async () => {
   const s = setup(); s.open(); const count = s.roster().length;
   assert.equal(s.add("   ", "18"), false); assert.equal(s.add("Name", "-1"), false); assert.equal(s.roster().length, count);
   s.press("e"); assert(!s.component("EventForm"));
@@ -184,7 +185,7 @@ test("Players is guarded during drafts/Edit/Delete, overlays exclude each other,
   s.press("Escape"); assert(!s.component("PlayersPanel")); s.dispose(); assert.equal(s.h.listeners.size, 0);
 });
 
-test("all display consumers retain Unknown player fallback against a runtime roster", () => {
+test("all display consumers retain Unknown player fallback against a runtime roster", async () => {
   const h = createHarness();
   const event = { id: 1, type: "interception", playerId: 999, timestamp: 5 };
   for (const name of ["EventList", "SavedEventSummary", "ReviewControls"]) {
@@ -193,7 +194,7 @@ test("all display consumers retain Unknown player fallback against a runtime ros
   }
 });
 
-test("player updates preserve stable IDs and untouched objects, permit duplicates and remove optional numbers without mutating the seed", () => {
+test("player updates preserve stable IDs and untouched objects, permit duplicates and remove optional numbers without mutating the seed", async () => {
   const before = JSON.stringify(DEFAULT_PLAYERS), original = DEFAULT_PLAYERS[0];
   const updated = updatePlayer(DEFAULT_PLAYERS, original.id, { name: "Renamed", number: 14 });
   assert.notEqual(updated, DEFAULT_PLAYERS); assert.notEqual(updated[0], original);
@@ -228,7 +229,7 @@ function mountPlayers(s) {
   };
 }
 
-test("Edit prefills one shared form, blocks parallel editing, saves trimmed names and supports removing or adding a shirt number", () => {
+test("Edit prefills one shared form, blocks parallel editing, saves trimmed names and supports removing or adding a shirt number", async () => {
   const s = setup(); s.open(); s.add("No number"); const p = mountPlayers(s);
   const original = s.roster()[0], initialLength = s.roster().length;
   p.edit(); assert.equal(p.input("playerName").props.value, original.name);
@@ -250,7 +251,7 @@ test("Edit prefills one shared form, blocks parallel editing, saves trimmed name
   p.dispose(); s.dispose();
 });
 
-test("Edit reuses Add validation in the form and state owner and Cancel discards changes", () => {
+test("Edit reuses Add validation in the form and state owner and Cancel discards changes", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s), original = s.roster(); p.edit();
   for (const name of ["", "  ", "A".repeat(81)]) {
     p.change("playerName", name); p.submit(); assert.equal(s.roster(), original);
@@ -270,7 +271,7 @@ test("Edit reuses Add validation in the form and state owner and Cancel discards
   p.dispose(); s.dispose();
 });
 
-test("Escape cancels Edit once before closing Players, with repeat/modifier guards and listener cleanup", () => {
+test("Escape cancels Edit once before closing Players, with repeat/modifier guards and listener cleanup", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s), original = s.roster();
   p.edit(); p.change("playerName", "Unsaved");
   for (const extra of [{ repeat: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true }]) {
@@ -283,7 +284,7 @@ test("Escape cancels Edit once before closing Players, with repeat/modifier guar
   p.dispose(); s.dispose(); assert.equal(s.h.listeners.size, 0);
 });
 
-test("editing display data updates existing event views, active player filter and new workflows without changing events", () => {
+test("editing display data updates existing event views, active player filter and new workflows without changing events", async () => {
   const s = setup();
   s.h.media.currentTime = 27.43; s.buttons().onSelect("interception"); s.update();
   s.component("EventForm").props.onSave(1, { type: "interception" }); s.update();
@@ -319,17 +320,17 @@ test("editing display data updates existing event views, active player filter an
   s.h.dispose(fctx); s.dispose();
 });
 
-test("saved edits survive Exit/Resume, new video and errors while unsaved edits are discarded on panel unmount", () => {
+test("saved edits survive Exit/New, new video and errors while unsaved edits are discarded on panel unmount", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s); p.edit();
   p.change("playerName", "Saved name"); p.submit(); const savedRoster = s.roster();
-  for (const close of [() => s.close(), () => { s.buttons().onExit(); s.update(); s.resume(); },
+  for (const close of [() => s.close(), async () => { await confirmExit(s.h, s.update); s.startNew(); },
     () => { s.buttons().onOpenShortcuts(); s.update(); }]) {
-    p.edit(); p.change("playerName", "Unsaved"); close(); p.dispose();
+    p.edit(); p.change("playerName", "Unsaved"); await close(); p.dispose();
     assert(!s.component("PlayersPanel")); s.open(); p.remount();
     assert.equal(s.roster(), savedRoster); assert.equal(p.input("playerName").props.value, "");
     p.edit(); assert.equal(p.input("playerName").props.value, "Saved name"); p.click("Cancel");
   }
-  p.dispose(); s.buttons().onExit(); s.update(); s.upload(); s.ready(); s.open();
+  p.dispose(); await confirmExit(s.h, s.update); s.upload(); s.ready(); s.open();
   assert.equal(s.roster(), savedRoster);
   nodes(s.tree, n => n.type === "video")[0].props.onError(); s.update();
   s.upload(); s.ready(); s.open(); assert.equal(s.roster(), savedRoster);
@@ -337,7 +338,7 @@ test("saved edits survive Exit/Resume, new video and errors while unsaved edits 
   fresh.dispose(); s.dispose();
 });
 
-test("delete helpers count only matching player IDs and preserve frozen events, seed and remaining player objects", () => {
+test("delete helpers count only matching player IDs and preserve frozen events, seed and remaining player objects", async () => {
   const events = Object.freeze(Array.from({ length: 8 }, (_, i) => Object.freeze({
     id: i + 1, type: "interception", playerId: i === 0 ? 1 : 3, timestamp: i + 10,
   })));
@@ -350,7 +351,7 @@ test("delete helpers count only matching player IDs and preserve frozen events, 
   assert.equal(JSON.stringify(DEFAULT_PLAYERS), seed); assert.equal(JSON.stringify(events), snapshot);
 });
 
-test("Delete requires confirmation, excludes Add/Edit, cancels before panel Escape and removes an unreferenced player only on confirm", () => {
+test("Delete requires confirmation, excludes Add/Edit, cancels before panel Escape and removes an unreferenced player only on confirm", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s), original = s.roster();
   p.edit(); p.requestDelete(1); assert.equal(nodes(p.tree, n => n.props?.className === "player-delete-confirmation").length, 0);
   assert(nodes(p.tree, n => n.props?.className === "player-delete-button").every(n => n.props.disabled));
@@ -380,7 +381,7 @@ function saveEvent(s, playerId, timestamp, type = "interception") {
   s.component("EventForm").props.onSave(playerId, { type }); s.update();
 }
 
-test("reference count derives from current full events props rather than a cached or filtered count", () => {
+test("reference count derives from current full events props rather than a cached or filtered count", async () => {
   const h = createHarness(), ctx = h.context(), Panel = h.load("src/components/PlayersPanel.tsx").default;
   const props = { players: DEFAULT_PLAYERS, events: [] };
   let tree = h.render(Panel, props, ctx);
@@ -393,7 +394,7 @@ test("reference count derives from current full events props rather than a cache
   h.dispose(ctx);
 });
 
-test("deletion preserves old event identities, resets only the deleted player filter and never assigns old events to a new player", () => {
+test("deletion preserves old event identities, resets only the deleted player filter and never assigns old events to a new player", async () => {
   const s = setup(); saveEvent(s, 1, 5);
   for (let i = 0; i < 7; i++) saveEvent(s, 3, 10 + i, i === 6 ? "goal" : "interception");
   s.buttons().onOpenEvents(); s.update();
@@ -441,7 +442,7 @@ test("deletion preserves old event identities, resets only the deleted player fi
   assert.equal(JSON.stringify(events), snapshot); assert.equal(JSON.stringify(DEFAULT_PLAYERS), seed); s.dispose();
 });
 
-test("deleting another player preserves the active player and event type filters", () => {
+test("deleting another player preserves the active player and event type filters", async () => {
   const s = setup(); s.buttons().onOpenEvents(); s.update();
   s.component("EventsPanel").props.onPlayerChange(1); s.component("EventsPanel").props.onEventTypeChange("shot"); s.update();
   s.open(); const p = mountPlayers(s); p.requestDelete(1); p.click("Delete player"); p.dispose();
@@ -450,7 +451,7 @@ test("deleting another player preserves the active player and event type filters
   assert.equal(s.component("EventsPanel").props.selectedEventType, "shot"); s.dispose();
 });
 
-test("all players can be deleted; empty required-player workflows cannot save and Add keeps the session allocator", () => {
+test("all players can be deleted; empty required-player workflows cannot save and Add keeps the session allocator", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s);
   while (s.roster().length) { p.requestDelete(); p.click("Delete player"); }
   assert(text(p.tree).includes("No players yet.")); assert(nodes(p.tree, n => n.type === "form").length);
@@ -463,15 +464,15 @@ test("all players can be deleted; empty required-player workflows cannot save an
   p.dispose(); s.dispose();
 });
 
-test("confirmed deletes and the ID allocator survive Exit/Resume, video changes and errors; fresh sessions reload the seed", () => {
+test("confirmed deletes and the ID allocator survive Exit/New, video changes and errors; fresh sessions reload the seed", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s);
   p.requestDelete(2); p.click("Delete player");
   assert(!s.add("  ")); assert(s.add("Fourth")); p.update(); assert.equal(s.roster().at(-1).id, 4);
   p.requestDelete(2); p.click("Delete player");
   p.edit(); p.change("playerName", "Edited first"); p.submit();
   const roster = s.roster(); p.dispose();
-  s.buttons().onExit(); s.update(); s.resume(); s.open(); assert.equal(s.roster(), roster);
-  s.buttons().onExit(); s.update(); s.upload(); s.ready(); s.open(); assert.equal(s.roster(), roster);
+  await confirmExit(s.h, s.update); s.startNew(); s.open(); assert.equal(s.roster(), roster);
+  await confirmExit(s.h, s.update); s.upload(); s.ready(); s.open(); assert.equal(s.roster(), roster);
   assert(s.add("Fifth")); assert.equal(s.roster().at(-1).id, 5);
   p.remount(); p.requestDelete(2); p.click("Delete player"); p.dispose();
   const afterDelete = s.roster(); nodes(s.tree, n => n.type === "video")[0].props.onError(); s.update();
@@ -482,16 +483,16 @@ test("confirmed deletes and the ID allocator survive Exit/Resume, video changes 
   fresh.dispose(); s.dispose();
 });
 
-test("unconfirmed deletes are discarded on X, overlay switch, Exit/Resume, video replacement and error", () => {
+test("unconfirmed deletes are discarded on X, overlay switch, Exit/New, video replacement and error", async () => {
   const s = setup(); s.open(); const p = mountPlayers(s), roster = s.roster();
   for (const close of [
     () => { nodes(p.tree, n => n.props?.["aria-label"] === "Close players")[0].props.onClick(); s.update(); },
     () => { s.buttons().onOpenShortcuts(); s.update(); },
-    () => { s.buttons().onExit(); s.update(); s.resume(); },
-    () => { s.buttons().onExit(); s.update(); s.upload(); s.ready(); },
+    async () => { await confirmExit(s.h, s.update); s.startNew(); },
+    async () => { await confirmExit(s.h, s.update); s.upload(); s.ready(); },
     () => { nodes(s.tree, n => n.type === "video")[0].props.onError(); s.update(); s.upload(); s.ready(); },
   ]) {
-    p.requestDelete(2); close(); p.dispose(); assert(!s.component("PlayersPanel"));
+    p.requestDelete(2); await close(); p.dispose(); assert(!s.component("PlayersPanel"));
     s.open(); p.remount(); assert.equal(s.roster(), roster);
     assert.equal(nodes(p.tree, n => n.props?.className === "player-delete-confirmation").length, 0);
     assert.equal(p.input("playerName").props.value, "");

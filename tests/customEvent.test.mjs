@@ -6,6 +6,7 @@ import { formatEventPlayer } from "../src/utils/players.ts";
 import { getFilteredEvents } from "../src/utils/eventFiltering.ts";
 import { getPlayerEventCount, removePlayer } from "../src/utils/roster.ts";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { cancelExit as cancelAnalysisExit } from "./helpers/exitAnalysis.mjs";
 
 const plain = value => JSON.parse(JSON.stringify(value));
 const players = [{ id: 9, number: 9, name: "Player Nine" }];
@@ -169,9 +170,9 @@ function workspaceSetup() {
     if (keyboard) press(shortcuts.custom); else { buttons().onSelect("custom"); update(); }
   };
   const save = (description, playerId) => { component("EventForm").props.onSave(playerId, { type: "custom", description }); update(); };
-  const resume = () => { nodes(tree, n => n.type === "button" && text(n) === "Resume analysis")[0].props.onClick(); update(); };
+  const cancelExit = () => cancelAnalysisExit(h, update);
   update();
-  return { h, ctx, components, component, buttons, press, ready, open, start, save, update, resume,
+  return { h, ctx, components, component, buttons, press, ready, open, start, save, update, cancelExit,
     get tree() { return tree; }, dispose: () => h.dispose(ctx) };
 }
 
@@ -242,7 +243,7 @@ test("Custom uses normal create/edit/Cancel/Delete, exact panel seek and filtere
   s.open(); assert.equal(s.component("EventsPanel").props.events.length, 1); s.dispose();
 });
 
-test("Custom saves with an empty runtime roster; assigned references survive roster deletion and drafts survive Exit/Resume", () => {
+test("Custom saves with an empty runtime roster; assigned references survive roster deletion and drafts survive Exit/Cancel", () => {
   const s = workspaceSetup(); s.ready();
   s.start(20); s.save("Assigned", 1);
   s.start(30); s.save("Unassigned");
@@ -259,7 +260,7 @@ test("Custom saves with an empty runtime roster; assigned references survive ros
   const fctx = s.h.context(); let form;
   const renderForm = () => form = s.h.render(s.components.EventForm, s.component("EventForm").props, fctx);
   renderForm(); nodes(form, n => n.type === "textarea")[0].props.onChange({ currentTarget: { value: "Draft kept" } }); renderForm();
-  s.buttons().onExit(); s.update(); renderForm(); s.resume(); renderForm();
+  s.buttons().onExit(); s.update(); renderForm(); s.cancelExit(); renderForm();
   assert.equal(nodes(form, n => n.type === "textarea")[0].props.value, "Draft kept");
   assert.equal(s.component("EventForm").props.pending.timestamp, 42.5);
   assert(s.h.media.paused); assert.equal(s.h.media.currentTime, 42.5);

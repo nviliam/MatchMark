@@ -10,14 +10,8 @@ function setup(overrides = {}) {
   const Help = h.load("src/components/HowToUse.tsx").default;
   const calls = [];
   const props = {
-    hasVideo: false, videoName: "", canResume: false, hasResumeTime: false,
-    importedVideo: null, events: [], playerCount: 3, exportError: "",
-    resumeButtonRef: { current: null },
     onSelectVideo: event => calls.push(["select", event]),
-    onResume: () => calls.push(["resume"]),
     onImportSession: session => calls.push(["import", session]),
-    onReattachVideo: (file, metadata) => calls.push(["reattach", file, metadata]),
-    onExportSession: () => calls.push(["export"]),
     ...overrides,
   };
   const tree = h.render(Picker, props);
@@ -52,46 +46,26 @@ test("default picker preserves landing copy, help placement, file attributes and
   assert.equal(nodes(s.tree, node => node.type === s.Reattach).length, 0);
 });
 
-test("Resume picker preserves compact layout, button order, callback and exact parent ref", () => {
-  const s = setup({ hasVideo: true, videoName: "match.mp4", canResume: true, hasResumeTime: true });
-  assert(nodes(s.tree, node => node.props?.className === "video-picker panel video-picker-compact")[0]);
-  assert(text(s.tree).includes("match.mp4"));
-  assert.equal(nodes(s.tree, node => node.type === s.Help || node.type === s.Import).length, 0);
-  const actions = nodes(s.tree, node => node.props?.className === "video-picker-actions")[0];
-  const choices = nodes(actions, node => node.type === "button" || node.type === "label");
-  assert.equal(text(choices[0]), "Resume analysis");
-  assert.equal(text(choices[1]), "Change video");
-  assert.equal(choices[1].props.className, "file-button");
-  assert.equal(choices[0].props.ref, s.props.resumeButtonRef);
-  choices[0].props.onClick(); assert.deepEqual(s.calls, [["resume"]]);
+test("picker always renders full landing with help, Select video and Load analysis", () => {
+  const s = setup();
+  assert(nodes(s.tree, n => n.props?.className === "video-picker panel")[0]);
+  assert.equal(nodes(s.tree, n => n.type === s.Help).length, 1);
+  assert.equal(nodes(s.tree, n => n.type === s.Import).length, 1);
+  assert.equal(nodes(s.tree, n => n.type === "input")[0].props["aria-label"], "Select video");
+  assert(!text(s.tree).includes("Resume analysis")); assert(!text(s.tree).includes("Change video"));
 });
 
-test("imported picker renders expected video, counts, reattachment and export errors without processing data", () => {
-  const importedVideo = { fileName: "original.mp4", fileSize: 123, duration: 100 };
-  const events = [{ id: 1, type: "goal", playerId: 4, timestamp: 10 }];
-  const s = setup({ importedVideo, events, playerCount: 2, exportError: "Export failed" });
-  assert(text(s.tree).includes("Continue your imported analysis."));
-  assert(text(s.tree).includes("Session imported. Reattach the original video to continue the analysis."));
-  assert(text(s.tree).includes("Expected video: original.mp4."));
-  assert(text(s.tree).includes("1 saved events · 2 players"));
-  assert.equal(nodes(s.tree, node => node.type === "input").length, 0);
-  const reattach = nodes(s.tree, node => node.type === s.Reattach)[0];
-  assert.equal(reattach.props.expected, importedVideo);
-  assert.equal(reattach.props.events, events);
-  const file = { name: "selected.mp4" }, selectedMetadata = { ...importedVideo, fileName: file.name };
-  reattach.props.onAttach(file, selectedMetadata);
-  assert.deepEqual(s.calls[0], ["reattach", file, selectedMetadata]);
-  nodes(s.tree, node => node.type === "button" && text(node) === "Export session")[0].props.onClick();
-  assert.deepEqual(s.calls[1], ["export"]);
-  assert.equal(text(nodes(s.tree, node => node.props?.role === "alert")[0]), "Export failed");
+test("landing picker only forwards a load request and does not render an imported summary", () => {
+  const s = setup(), imported = { schemaVersion: 1 };
+  nodes(s.tree, n => n.type === s.Import)[0].props.onImport(imported);
+  assert.deepEqual(s.calls, [["import", imported]]);
+  assert.equal(nodes(s.tree, n => n.type === s.Reattach).length, 0);
+  assert.equal(nodes(s.tree, n => n.props?.className === "session-imported").length, 0);
+  assert(!text(s.tree).includes("saved events")); assert(!text(s.tree).includes("Expected video"));
 });
-
-test("opening an accepted reattachment shows status and keeps the probe unmounted", () => {
-  const s = setup({ hasVideo: true, videoName: "selected.mp4",
-    importedVideo: { fileName: "original.mp4", fileSize: 123, duration: 100 } });
-  assert.equal(text(nodes(s.tree, node => node.props?.role === "status")[0]), "Opening the attached video…");
-  assert.equal(nodes(s.tree, node => node.type === s.Reattach || node.type === s.Import || node.type === s.Help).length, 0);
-  assert.equal(nodes(s.tree, node => node.type === "input").length, 0);
-  assert.equal(nodes(s.tree, node => node.type === "button" && text(node) === "Resume analysis").length, 0);
-  assert.equal(nodes(s.tree, node => node.props?.role === "alert").length, 0);
+test("new-video preparation hides the JSON boundary until preparation ends", () => {
+  const s = setup({ isPreparingVideo: true });
+  assert.equal(nodes(s.tree, n => n.type === s.Import).length, 0);
+  assert.equal(nodes(s.tree, n => n.type === s.Help).length, 1);
+  assert.equal(nodes(s.tree, n => n.type === "input").length, 1);
 });

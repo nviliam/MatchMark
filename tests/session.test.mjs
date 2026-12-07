@@ -101,7 +101,8 @@ test("Session panel exposes export; VideoPlayer exports current saved state with
   update(); nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata(); update();
   component(Buttons).props.onOpenSession(); update();
   let panel = h.render(Settings, component(Settings).props);
-  assert(text(panel).includes("import a previously saved session."));
+  assert(text(panel).includes("portable backup."));
+  assert(!text(panel).includes("Load analysis"));
   const exportButton = nodes(panel, n => n.type === "button" && text(n) === "Export session")[0];
   assert(exportButton); assert(!exportButton.props.disabled);
   h.media.currentTime = 23.75; h.media.paused = false;

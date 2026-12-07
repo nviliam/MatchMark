@@ -14,15 +14,15 @@ After more than a decade working in football scouting and video analysis, I want
 
 ## Key Features
 
-- **Local video analysis:** load MP4/WebM files with native playback controls; Exit/Resume preserves your place and draft within the current page session.
+- **Local video analysis:** load MP4/WebM files with native playback controls. Exit offers a portable JSON backup, then returns directly to the landing; Continue restores committed data through local recovery.
 - **Structured tagging:** 15 event types with relevant subtypes, outcomes, body parts or a Custom description. Save explicitly, then edit or delete the latest saved event.
 - **Player management:** add, edit and delete roster entries; assign players to events. Historical events survive player deletion.
 - **Keyboard controls:** configurable event shortcuts, saved in localStorage; Quick Seek moves by 1.2, 1.5 or 2 seconds using physical `2`/`3`/`4` keys. Hold Shift to move backward. Ctrl+Enter / Cmd+Enter saves a completed event form.
 - **Filtering and Review:** combine event-type and player filters, seek to exact event timestamps, or use Previous/Next in Review with a three-second lead-in.
 - **Portable sessions:** versioned JSON export/import, runtime validation and video reattachment with filename, size and duration comparison plus mismatch warnings.
-- **Automatic local recovery:** IndexedDB keeps one recovery copy of committed analysis data. On return, choose Recover session or explicitly discard it and start fresh.
+- **Automatic local recovery:** IndexedDB keeps one recovery copy of committed analysis data. The landing offers Continue for a valid saved analysis; no startup modal blocks the app.
 - **English / Hungarian UI:** an EN | HU switcher changes the interface immediately. English is the default; the choice is stored locally, separately from session data.
-- **Accessibility:** native import/help dialogs, explicit focus transitions, named controls and field-linked validation messages.
+- **Accessibility:** native help/discard dialogs, explicit focus transitions, named controls and field-linked validation messages.
 
 **Event types:** Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chance, Goalkeeper, Custom, Tackle, Interception, Clearance, Ball Recovery and Aerial Duel.
 
@@ -32,13 +32,14 @@ All types require a player except Custom, which allows an unassigned note. Event
 
 1. Choose a local video, tag events and manage the roster.
 2. Check **Session → Autosave** for local saving status. Use **Export session** for a portable manual backup.
-3. On return in the same browser profile and origin, choose **Recover session**, or use **Import session** to load an exported JSON and confirm replacement of the current analysis.
-4. Choose **Reattach video** and select the original local file.
-5. Review the comparison, then select **Continue analysis** or explicitly accept a mismatch with **Use this video anyway**.
+3. On the landing, choose **Continue** on **Latest autosaved analysis**, or **Load analysis** to select an exported JSON. Loading another analysis is available only on the landing; the active Session panel offers autosave status and export.
+4. Choose **Select video** and select the original local file. Matching video opens the analysis automatically.
+5. If the video may not match, choose **Choose another video** or explicitly accept it with **Use this video anyway**.
+6. **Exit** offers **Export and exit**, **Exit without exporting** and **Cancel**. Confirmed Exit waits for pending autosave, releases the video and returns to the full landing. Cancel preserves the workspace and unfinished event. When local saving is unreliable, exiting without JSON requires explicit **Exit anyway** acceptance.
 
 The JSON contains saved events, players, video metadata and ID allocators, **not the video itself**. Metadata comparison is a matching hint, not proof of file identity. Reattachment preserves the imported analysis data.
 
-Recovery saves the same committed data, never drafts, unsaved edits or playback position. Start fresh asks for confirmation before deleting the local recovery copy. If autosave is unavailable, analysis and JSON export/import remain usable.
+Recovery saves the same committed data, never drafts, unsaved edits or playback position. Exit never deletes recovery. Continue requires the original video again; there is no in-memory Resume or intermediate Change video screen. Recovery Continue and valid JSON selection stage data until video preparation and acceptance finish; neither immediately replaces the runtime analysis or local recovery. Closing the video picker keeps the selection step available; its Cancel button returns to landing. Landing Discard asks for confirmation before deleting the local copy. Invalid recovery pauses autosave until explicit discard. If autosave is unavailable, analysis and JSON export/import remain usable.
 
 ## Interface Language
 

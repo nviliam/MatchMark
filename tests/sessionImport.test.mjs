@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit } from "./helpers/exitAnalysis.mjs";
 
 function setup() {
   const h = createHarness();
@@ -19,7 +20,7 @@ function setup() {
   return { h, validator, utils, session };
 }
 
-test("all 15 event types and every configured option roundtrip without loss", () => {
+test("all 15 event types and every configured option roundtrip without loss", async () => {
   const { validator, utils, session } = setup();
   const result = validator.parseSession(utils.serializeSession(session));
   assert.equal(result.valid, true);
@@ -41,7 +42,7 @@ test("parser distinguishes empty, malformed, non-session and unsupported version
   assert.equal((await validator.readSessionFile({ text: async () => { throw new Error("disk"); } })).error.code, "read");
 });
 
-test("invalid dates, metadata, players and allocators are rejected without normalization", () => {
+test("invalid dates, metadata, players and allocators are rejected without normalization", async () => {
   const { validator, session } = setup();
   const invalid = [
     { createdAt: "banana" }, { exportedAt: 1 }, { match: { homeTeam: 3 } },
@@ -58,7 +59,7 @@ test("invalid dates, metadata, players and allocators are rejected without norma
   assert.equal(validator.validateSession({ ...session, video: { ...session.video, fileSize: null, duration: null } }).valid, true);
 });
 
-test("invalid event fields, identities, player IDs and optional player values are rejected", () => {
+test("invalid event fields, identities, player IDs and optional player values are rejected", async () => {
   const { validator, session } = setup();
   const first = session.events[0];
   const invalid = [
@@ -74,7 +75,7 @@ test("invalid event fields, identities, player IDs and optional player values ar
   assert.equal(validator.validateSession({ ...session, events: [first, first] }).valid, false);
 });
 
-test("deleted player events roundtrip with their original ID and Unknown player display", () => {
+test("deleted player events roundtrip with their original ID and Unknown player display", async () => {
   const { h, validator, utils, session } = setup();
   const { appendPlayer, removePlayer } = h.load("src/utils/roster.ts");
   const { createMatchEvent } = h.load("src/utils/events.ts");
@@ -95,7 +96,7 @@ test("deleted player events roundtrip with their original ID and Unknown player 
   assert.equal(formatEventPlayer(result.session.events[0].playerId, updatedPlayers), "Unknown player");
 });
 
-test("player allocator must exceed historical references for required and optional players", () => {
+test("player allocator must exceed historical references for required and optional players", async () => {
   const { validator, session } = setup();
   const players = [{ id: 1, name: "One" }, { id: 2, name: "Two" }];
   for (const event of [
@@ -113,7 +114,7 @@ test("player allocator must exceed historical references for required and option
   }
 });
 
-test("unknown fields are stripped at every level, including prototype-looking keys", () => {
+test("unknown fields are stripped at every level, including prototype-looking keys", async () => {
   const { validator, session } = setup();
   const value = JSON.parse(JSON.stringify(session));
   for (const obj of [value, value.match, value.video, ...value.players, ...value.events]) {
@@ -127,28 +128,25 @@ test("unknown fields are stripped at every level, including prototype-looking ke
   assert.equal({}.polluted, undefined);
 });
 
-test("file UI stages valid data, reports errors and only applies on explicit confirmation", async () => {
-  const { h, session } = setup();
-  const Component = h.load("src/components/SessionImport.tsx").default;
-  const ctx = h.context(); let tree, applied = [];
-  const update = () => tree = h.render(Component, { onImport: value => applied.push(value) }, ctx);
-  const read = async content => { await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => content }], value: "file" } }); update(); };
-  update(); await read("bad"); assert.equal(applied.length, 0); assert(text(tree).includes("invalid JSON"));
-  await read(JSON.stringify(session)); assert(text(tree).includes("Replace current session?")); assert.equal(applied.length, 0);
-  nodes(tree, n => n.type === "button" && text(n) === "Cancel")[0].props.onClick(); update(); assert.equal(applied.length, 0);
-  await read(JSON.stringify(session));
-  nodes(tree, n => n.type === "button" && text(n) === "Import session").at(-1).props.onClick(); update();
-  assert.equal(applied.length, 1); assert.deepEqual(JSON.parse(JSON.stringify(applied[0])), JSON.parse(JSON.stringify(session)));
-  h.dispose(ctx);
+test("JSON file boundary reports short errors and stages valid data without a confirmation", async () => {
+  const { h, session } = setup(), Component = h.load("src/components/SessionImport.tsx").default;
+  const ctx = h.context(); let tree; const staged = [];
+  const render = () => tree = h.render(Component, { onImport: value => staged.push(value) }, ctx);
+  const read = async content => { await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => content }], value: "" } }); render(); };
+  render(); await read("bad"); assert.equal(staged.length, 0); assert(text(tree).includes("This analysis could not be loaded."));
+  assert(nodes(tree, n => n.type === "button" && text(n) === "Choose another file")[0]);
+  await read(JSON.stringify(session)); assert.equal(staged.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(staged[0])), JSON.parse(JSON.stringify(session)));
+  assert.equal(nodes(tree, n => n.type === "dialog").length, 0); h.dispose(ctx);
 });
-
 function videoSetup(transform = source => source) {
   const h = createHarness(transform), ctx = h.context(true);
-  const names = ["VideoPlayer", "EventButtons", "EventForm", "SessionPanel", "SessionImport", "SavedEventSummary", "DeleteEventConfirmation", "VideoReattachment"];
+  const names = ["VideoPlayer", "EventButtons", "EventForm", "SessionPanel", "SessionImport", "SavedEventSummary", "DeleteEventConfirmation", "VideoReattachment", "LandingRecoveryCard"];
   const components = Object.fromEntries(names.map(name => [name, h.load(`src/components/${name}.tsx`).default]));
-  let tree, active = false, exported;
+  let tree, active = false, exported, record = null;
+  const recoveryStore = { async load() { return record; }, async save(value) { record = value; }, async clear() { record = null; } };
   h.load("src/utils/session.ts").downloadSession = value => exported = value;
-  const update = () => tree = h.render(components.VideoPlayer, { isAnalysisActive: active, onAnalysisActiveChange: value => active = value,
+  const update = () => tree = h.render(components.VideoPlayer, { isAnalysisActive: active, onAnalysisActiveChange: value => active = value, recoveryStore,
     eventShortcuts: h.load("src/config/eventShortcuts.ts").DEFAULT_EVENT_SHORTCUTS }, ctx);
   const component = name => nodes(tree, n => n.type === components[name])[0];
   const upload = () => { nodes(tree, n => n.type === "input" && n.props.type === "file")[0].props.onChange({ currentTarget: { files: [{ name: "old.mp4", size: 1, type: "video/mp4" }], value: "" } }); update(); nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata(); update(); };
@@ -157,39 +155,38 @@ function videoSetup(transform = source => source) {
   return { h, ctx, update, component, upload, save, get tree() { return tree; }, get exported() { return exported; } };
 }
 
-test("confirmed import restores data, detaches video, resets workflow and protects against normal video selection", () => {
-  const { session } = setup(); const s = videoSetup(); s.upload(); s.save();
-  s.component("EventButtons").props.onOpenSession(); s.update();
-  s.component("SessionPanel").props.onImportSession(session); s.update();
+test("landing import stages after Exit, then commits the whole session after video acceptance", async () => {
+  const { session } = setup(), s = videoSetup(); s.upload(); s.save();
+  await confirmExit(s.h, s.update);
   assert.equal(nodes(s.tree, n => n.type === "video").length, 0);
-  assert(text(s.tree).includes("Session imported.")); assert(s.component("VideoReattachment"));
-  assert.equal(nodes(s.tree, n => n.type === "input" && n.props.accept?.includes("video/mp4")).length, 0);
-  nodes(s.tree, n => n.type === "button" && text(n) === "Export session")[0].props.onClick(); s.update();
-  for (const key of ["players", "events", "nextPlayerId", "nextEventId", "video", "match", "createdAt"]) {
-    assert.equal(JSON.stringify(s.exported[key]), JSON.stringify(session[key]), key);
-  }
-  assert.equal(s.component("EventForm"), undefined); assert.equal(s.component("SessionPanel"), undefined);
-  s.h.dispose(s.ctx);
+  s.component("SessionImport").props.onImport(session); s.update();
+  assert.equal(nodes(s.tree, n => n.type === "video").length, 0);
+  assert(s.component("VideoReattachment")); assert.equal(s.component("SessionImport"), undefined);
+  assert.equal(nodes(s.tree, n => n.props?.className === "session-imported").length, 0);
+  assert(s.component("VideoReattachment").props.onAttach({ name: session.video.fileName, type: "video/mp4", size: session.video.fileSize }, session.video)); s.update();
+  s.component("EventButtons").props.onOpenSession(); s.update(); s.component("SessionPanel").props.onExportSession(); s.update();
+  for (const key of ["players", "events", "nextPlayerId", "nextEventId", "video", "match", "createdAt"]) assert.deepEqual(JSON.parse(JSON.stringify(s.exported[key])), JSON.parse(JSON.stringify(session[key])), key);
+  assert.equal(s.component("EventForm"), undefined); s.h.dispose(s.ctx);
 });
-
-test("invalid import and cancelled confirmation preserve existing video, events and roster", async () => {
-  const { session } = setup(); const s = videoSetup(); s.upload(); s.save();
-  s.component("EventButtons").props.onOpenSession(); s.update();
-  s.component("SessionPanel").props.onExportSession(); s.update();
-  const before = JSON.stringify(s.exported); s.h.media.currentTime = 24; s.h.media.paused = false;
+test("invalid JSON and cancelled staged import preserve committed events and roster after Exit", async () => {
+  const { session } = setup(), s = videoSetup(); s.upload(); s.save();
+  s.component("EventButtons").props.onOpenSession(); s.update(); s.component("SessionPanel").props.onExportSession(); s.update();
+  const before = JSON.parse(JSON.stringify(s.exported)); s.component("SessionPanel").props.onClose(); s.update();
+  s.h.media.currentTime = 24; await confirmExit(s.h, s.update);
   const Import = s.h.load("src/components/SessionImport.tsx").default, ctx = s.h.context(); let tree;
-  const update = () => tree = s.h.render(Import, { onImport: s.component("SessionPanel").props.onImportSession }, ctx);
-  const read = async content => { await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => content }], value: "" } }); update(); };
-  update(); await read("invalid"); await read(JSON.stringify(session));
-  nodes(tree, n => n.type === "button" && text(n) === "Cancel")[0].props.onClick(); update();
-  s.component("SessionPanel").props.onExportSession(); s.update();
-  const old = JSON.parse(before), current = JSON.parse(JSON.stringify(s.exported)); delete old.exportedAt; delete current.exportedAt;
-  assert.deepEqual(current, old); assert.equal(s.h.media.currentTime, 24); assert.equal(s.h.media.paused, false);
-  assert.equal(nodes(s.tree, n => n.type === "video").length, 1);
-  s.h.dispose(ctx); s.h.dispose(s.ctx);
+  const render = () => tree = s.h.render(Import, s.component("SessionImport").props, ctx);
+  render(); await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => "invalid" }], value: "" } }); render(); s.update();
+  assert(text(tree).includes("This analysis could not be loaded."));
+  s.component("SessionImport").props.onImport(session); s.update();
+  s.component("VideoReattachment").props.onCancel(); s.update();
+  s.component("LandingRecoveryCard").props.recover(); s.update();
+  s.component("VideoReattachment").props.onAttach({ name: before.video.fileName, type: "video/mp4", size: before.video.fileSize }, before.video); s.update();
+  s.component("EventButtons").props.onOpenSession(); s.update(); s.component("SessionPanel").props.onExportSession(); s.update();
+  const current = JSON.parse(JSON.stringify(s.exported)); delete current.exportedAt; delete before.exportedAt;
+  assert.deepEqual(current, before); assert.equal(s.h.media.currentTime, 0);
+  assert.equal(nodes(s.tree, n => n.type === "video").length, 1); s.h.dispose(ctx); s.h.dispose(s.ctx);
 });
-
-test("imported sparse IDs resume at 9 and deletion never reuses the allocated ID", () => {
+test("imported sparse IDs resume at 9 and deletion never reuses the allocated ID", async () => {
   const s = videoSetup();
   const { session } = setup();
   session.events = [1, 4, 8].map(id => ({ id, type: "custom", timestamp: id, description: "Existing" }));
@@ -206,7 +203,7 @@ test("imported sparse IDs resume at 9 and deletion never reuses the allocated ID
   s.h.dispose(s.ctx);
 });
 
-test("normal session allocator never reuses deletions and Edit preserves its ID without consuming another", () => {
+test("normal session allocator never reuses deletions and Edit preserves its ID without consuming another", async () => {
   const s = videoSetup(); s.upload(); s.save(); s.save();
   assert.equal(s.component("SavedEventSummary").props.event.id, 2);
   s.component("SavedEventSummary").props.onEdit(); s.update();
@@ -227,5 +224,5 @@ test("file read completed after unmount cannot stage or apply an import", async 
   } });
   h.dispose(ctx); resolve(JSON.stringify(session)); await pendingRead;
   assert.equal(applied, false);
-  assert.equal(ctx.states[0], null);
+  assert.equal(ctx.states[0], "");
 });

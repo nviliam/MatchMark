@@ -1,6 +1,7 @@
 ﻿import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit, cancelExit as cancelAnalysisExit } from "./helpers/exitAnalysis.mjs";
 
 function setup() {
   const h = createHarness(), ctx = h.context(true);
@@ -31,7 +32,7 @@ function setup() {
     files: [{ name: "match.mp4", type: "video/mp4" }], value: "match.mp4",
   } }); update(); };
   const ready = () => { nodes(tree, node => node.type === "video")[0].props.onLoadedMetadata(); update(); };
-  const resume = () => { nodes(tree, node => node.type === "button" && text(node) === "Resume analysis")[0].props.onClick(); update(); };
+  const cancelExit = () => cancelAnalysisExit(h, update);
   const add = (type, playerId, timestamp) => {
     h.media.currentTime = timestamp; buttons().onSelect(type); update();
     const details = { type, ...(type === "shot" ? { outcome: "on-target", bodyPart: "foot" } : {}),
@@ -41,7 +42,7 @@ function setup() {
   update(); upload(); ready();
   const dispose = () => h.dispose(ctx);
   return { h, ctx, update, component, buttons, panel, review, open, filter, press, start, next, previous, exitReview,
-    position, control, upload, ready, resume, add, dispose, Panel, Buttons, Form, Summary, Review, Delete, Settings,
+    position, control, upload, ready, cancelExit, add, dispose, Panel, Buttons, Form, Summary, Review, Delete, Settings,
     get tree() { return tree; } };
 }
 
@@ -52,7 +53,7 @@ function seed(s) {
   ]) s.add(type, playerId, timestamp);
 }
 
-test("Review uses the exact shared filtered list in timestamp order, with safe boundaries and immutable data", () => {
+test("Review uses the exact shared filtered list in timestamp order, with safe boundaries and immutable data", async () => {
   const s = setup(); seed(s); s.open();
   const history = s.ctx.states.find(value => Array.isArray(value) && value.length === 7);
   const players = s.panel().players;
@@ -93,7 +94,7 @@ test("Review uses the exact shared filtered list in timestamp order, with safe b
   s.dispose(); assert.equal(s.h.listeners.size, 0);
 });
 
-test("zero matching events cannot start Review; one matching event has both navigation buttons disabled", () => {
+test("zero matching events cannot start Review; one matching event has both navigation buttons disabled", async () => {
   const s = setup(); s.open();
   const reviewButton = () => nodes(s.h.render(s.Panel, s.panel()), node => node.type === "button" && text(node).startsWith("Review "))[0];
   assert(reviewButton().props.disabled); s.start(); assert(!s.review());
@@ -106,7 +107,7 @@ test("zero matching events cannot start Review; one matching event has both navi
   s.dispose();
 });
 
-test("Review locks mutations, overlays and event shortcuts while all six Quick Seek shortcuts keep the same index", () => {
+test("Review locks mutations, overlays and event shortcuts while all six Quick Seek shortcuts keep the same index", async () => {
   const s = setup(); seed(s); s.open(); s.filter("shot", 1); s.start();
   assert(!s.component(s.Buttons));
   const reviewUI = s.h.render(s.Review, s.review());
@@ -127,15 +128,15 @@ test("Review locks mutations, overlays and event shortcuts while all six Quick S
   s.dispose();
 });
 
-test("Exit Review restores app Exit/Resume; video replacement/error still resets Review and filters", () => {
+test("Exit Review restores app Exit/Cancel; video replacement/error still resets Review and filters", async () => {
   const s = setup(); seed(s); s.open(); s.filter("shot", 1); s.start(); s.next();
   s.press("3", { code: "Digit3" }); const position = s.h.media.currentTime;
   s.h.media.paused = false; s.exitReview(); s.buttons().onExit(); s.update();
   assert(!s.review()); assert(s.h.media.paused);
-  s.resume(); assert(!s.review()); assert(s.component(s.Buttons)); assert.equal(s.h.media.currentTime, position);
+  s.cancelExit(); assert(!s.review()); assert(s.component(s.Buttons)); assert.equal(s.h.media.currentTime, position);
   s.open(); assert.equal(s.panel().selectedEventType, "shot"); assert.equal(s.panel().selectedPlayerId, 1);
   s.start(); assert.equal(s.position(), "1 / 4");
-  s.exitReview(); s.buttons().onExit(); s.update(); s.upload(); s.ready(); s.open();
+  s.exitReview(); await confirmExit(s.h, s.update); s.upload(); s.ready(); s.open();
   assert(!s.review()); assert.equal(s.panel().selectedEventType, "all"); assert.equal(s.panel().selectedPlayerId, "all");
   s.panel().onClose(); s.update(); s.add("shot", 1, 3.25); s.open(); s.filter("shot", 1); s.start();
   nodes(s.tree, node => node.type === "video")[0].props.onError(); s.update();
@@ -145,7 +146,7 @@ test("Exit Review restores app Exit/Resume; video replacement/error still resets
   s.dispose();
 });
 
-test("out-of-range or emptied external lists exit safely; valid external updates derive the new current event", () => {
+test("out-of-range or emptied external lists exit safely; valid external updates derive the new current event", async () => {
   const s = setup(); seed(s); s.open(); s.filter("shot", 1); s.start(); s.next(); s.next(); s.next();
   const stateIndex = s.ctx.states.findIndex(value => Array.isArray(value) && value.length === 7);
   const saved = s.ctx.states[stateIndex];
@@ -159,7 +160,7 @@ test("out-of-range or emptied external lists exit safely; valid external updates
   s.dispose();
 });
 
-test("draft/edit/delete and shortcut-capture Escape priorities remain separate from Review", () => {
+test("draft/edit/delete and shortcut-capture Escape priorities remain separate from Review", async () => {
   const s = setup(); seed(s);
   s.buttons().onSelect("shot"); s.update(); assert(s.component(s.Form));
   s.buttons().onOpenEvents(); s.update(); assert(!s.component(s.Panel)); assert(!s.review());
@@ -182,7 +183,7 @@ test("draft/edit/delete and shortcut-capture Escape priorities remain separate f
   s.dispose(); assert.equal(s.h.listeners.size, 0);
 });
 
-test("Review layout omits all action rails and restores normal groups/badges on Exit Review and Escape", () => {
+test("Review layout omits all action rails and restores normal groups/badges on Exit Review and Escape", async () => {
   const s = setup(); seed(s);
   const workspace = () => nodes(s.tree, node => node.type === "div" && node.props?.className?.split(" ").includes("tagging-workspace"))[0];
   const normal = () => {
@@ -206,7 +207,7 @@ test("Review layout omits all action rails and restores normal groups/badges on 
   s.dispose();
 });
 
-test("Review start/Next/Previous use context while Events click-to-seek and event summaries stay exact", () => {
+test("Review start/Next/Previous use context while Events click-to-seek and event summaries stay exact", async () => {
   const s = setup(); s.add("shot", 1, 20); s.add("shot", 1, 35); s.open(); s.filter("shot", 1);
   const source = s.panel().events;
   source.forEach(Object.freeze); Object.freeze(source);
@@ -230,7 +231,7 @@ test("Review start/Next/Previous use context while Events click-to-seek and even
   s.dispose();
 });
 
-test("Review start and navigation clamp to zero, including fractional timestamps around the lead-in boundary", () => {
+test("Review start and navigation clamp to zero, including fractional timestamps around the lead-in boundary", async () => {
   const s = setup();
   for (const timestamp of [0, 1.5, 2, 3, 3.1, 40]) s.add("shot", 1, timestamp);
   s.open(); s.filter("shot", 1); s.start();

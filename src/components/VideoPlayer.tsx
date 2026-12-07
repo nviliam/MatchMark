@@ -24,7 +24,12 @@ import { createSessionSnapshot, downloadSession } from "../utils/session";
 import type { MatchMarkSession, SessionVideoMetadata } from "../types/session";
 import { useSessionRecovery } from "../hooks/useSessionRecovery";
 import type { RecoveryStore } from "../utils/indexedDbRecovery";
-import SessionRecoveryPrompt from "./SessionRecoveryPrompt";
+import LandingRecoveryCard from "./LandingRecoveryCard";
+import ExitAnalysisDialog from "./ExitAnalysisDialog";
+import VideoReattachment from "./VideoReattachment";
+import { useAnalysisLifecycle } from "../hooks/useAnalysisLifecycle";
+import { compareVideoMetadata } from "../utils/videoReattachment";
+import { isSupportedVideoFile } from "../utils/video";
 
 type EventDraft = PendingEvent & (
   | { mode: "create" }
@@ -45,9 +50,12 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   const session = useMatchSession();
   const { events, players } = session;
   const source = useVideoSource();
-  const { importedVideo } = source;
+  const lifecycle = useAnalysisLifecycle();
+  const recoveryContinueRef = useRef<HTMLButtonElement | null>(null);
+  const preparationRef = useRef<HTMLVideoElement | null>(null);
+  const landingRef = useRef<HTMLElement | null>(null);
+  const returnToLanding = useRef<"landing" | "recovery" | null>(null);
   const videoUrl = source.active?.url ?? null;
-  const videoName = source.active?.metadata.fileName ?? "";
   const isVideoReady = source.active?.ready ?? false;
   const { createdAt, nextPlayerId, nextEventId, match } = session.getSessionData();
   const { fileName, fileSize, duration } = source.sessionVideo ?? {};
@@ -59,7 +67,12 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }) : null, [events, players, createdAt, nextPlayerId, nextEventId, match, fileName, fileSize, duration]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<EventDraft | null>(null);
-  const [resumeTime, setResumeTime] = useState<number | null>(null);
+  const [exitState, setExitState] = useState<{ busy: boolean; exportError: boolean; needsRiskAcceptance: boolean } | null>(null);
+  const exitAttempt = useRef(0);
+  const exitInFlight = useRef(false);
+  const exitOpen = useRef(false);
+  const exitButtonRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => () => { exitAttempt.current++; }, []);
   const [showSavedEvent, setShowSavedEvent] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [overlay, setOverlay] = useState<"events" | "players" | "shortcuts" | "session" | null>(null);
@@ -75,7 +88,6 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   const isSessionOpen = overlay === "session";
   const isPlayersOpen = overlay === "players";
   const savedEvent = showSavedEvent ? events.at(-1) : undefined;
-  const resumeButtonRef = useRef<HTMLButtonElement | null>(null);
   const eventsButtonRef = useRef<HTMLButtonElement | null>(null);
   const shortcutsButtonRef = useRef<HTMLButtonElement | null>(null);
   const sessionButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -88,14 +100,14 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   if (reviewIndex !== null && (!currentReviewEvent || workflowDisabled)) {
     setReviewIndex(null);
   }
-  const eventsDisabled = workflowDisabled || isReviewMode;
+  const eventsDisabled = workflowDisabled || isReviewMode || exitState !== null;
   const eventActionsDisabled = eventsDisabled || overlay !== null;
 
   const seekVideo = useCallback((timestamp: number) => {
     const video = videoRef.current;
-    if (!video || workflowDisabled) return;
+    if (!video || workflowDisabled || exitState !== null) return;
     video.currentTime = timestamp;
-  }, [workflowDisabled]);
+  }, [workflowDisabled, exitState]);
 
   const handleExitReview = useCallback(() => {
     setReviewIndex(null);
@@ -150,41 +162,72 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     setOverlay("session");
   }
 
-  function handleExportSession() {
-    if (!importedVideo && (eventsDisabled || !isSessionOpen)) return;
+  function exportCurrentAnalysis(): boolean {
+    if (!snapshot) return false;
     try {
-      if (!snapshot) return;
       downloadSession({ ...snapshot, exportedAt: new Date().toISOString() });
-      setExportError("");
-    } catch {
-      setExportError("Session export failed. Please try again. Your current work is unchanged.");
-    }
+      return true;
+    } catch { return false; }
+  }
+
+  function handleExportSession() {
+    if (eventsDisabled || !isSessionOpen) return;
+    setExportError(exportCurrentAnalysis() ? "" : "Session export failed. Please try again. Your current work is unchanged.");
   }
 
   function handleImportSession(importedSession: MatchMarkSession) {
-    if (pending || pendingDeleteId !== null || isReviewMode) return;
-    videoRef.current?.pause();
-    source.detachForImport(importedSession.video);
-    session.applyImportedSession(importedSession);
-    setFilters(DEFAULT_EVENT_FILTERS);
-    setReviewIndex(null);
-    setOverlay(null);
-    setPending(null);
-    setPendingDeleteId(null);
-    setShowSavedEvent(false);
-    setResumeTime(null);
+    if (isAnalysisActive) return;
+    source.discardCandidate();
+    lifecycle.stage({ source: "import", session: importedSession });
     setError("");
-    setExportError("");
-    onAnalysisActiveChange(false);
   }
 
-  const recovery = useSessionRecovery(snapshot, handleImportSession, recoveryStore);
-  const recoveryFocusRef = useRef<HTMLElement | null>(null);
-  const wasRecoveryBlocked = useRef(false);
+  const recovery = useSessionRecovery(snapshot, importedSession => {
+    source.discardCandidate();
+    lifecycle.stage({ source: "recovery", session: importedSession });
+    setError("");
+  }, recoveryStore);
+
+  function cancelPreparation() {
+    returnToLanding.current = "recovery";
+    lifecycle.cancel();
+    source.discardCandidate();
+    setError("");
+  }
+
   useEffect(() => {
-    if (wasRecoveryBlocked.current && !recovery.blocked) recoveryFocusRef.current?.focus();
-    wasRecoveryBlocked.current = recovery.blocked;
-  }, [recovery.blocked]);
+    if (returnToLanding.current && !lifecycle.candidate && !isAnalysisActive) {
+      const destination = returnToLanding.current;
+      returnToLanding.current = null;
+      if (destination === "recovery" && recoveryContinueRef.current) recoveryContinueRef.current.focus();
+      else landingRef.current?.focus();
+    }
+  }, [lifecycle.candidate, isAnalysisActive]);
+
+  function finalizeRestoration(token: number, file: File, metadata: SessionVideoMetadata, acceptedMismatch = false) {
+    const candidate = lifecycle.candidate;
+    if (!candidate || candidate.source === "new" || !lifecycle.isCurrent(token)
+      || !isSupportedVideoFile(file) || metadata.duration === null || !Number.isFinite(metadata.duration) || metadata.duration < 0) return false;
+    const comparison = compareVideoMetadata(candidate.session.video, metadata, candidate.session.events);
+    if (comparison.hasWarning && !acceptedMismatch) return false;
+    return lifecycle.commit(token, () => {
+      const result = source.activatePreparedVideo(file, metadata, true, () => {
+        videoRef.current?.pause();
+        session.applyImportedSession(candidate.session);
+        resetEventFilters();
+        setPending(null);
+        setPendingDeleteId(null);
+        setShowSavedEvent(false);
+        setOverlay(null);
+        setExportError("");
+        focusAttachedVideo.current = true;
+        if (videoRef.current) videoRef.current.currentTime = 0;
+        onAnalysisActiveChange(true);
+        recovery.commit();
+      });
+      return result.ok;
+    });
+  }
 
   function handleOpenPlayers() {
     if (eventsDisabled) return;
@@ -222,16 +265,10 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   useAnalysisShortcuts({
     shortcuts: eventShortcuts,
     eventShortcutsEnabled: !eventActionsDisabled,
-    quickSeekEnabled: Boolean(videoUrl && isVideoReady && isAnalysisActive),
+    quickSeekEnabled: Boolean(videoUrl && isVideoReady && isAnalysisActive && !exitState),
     videoRef,
     onEventShortcut: handleEvent,
   });
-
-  useEffect(() => {
-    if (resumeTime === null) return;
-    if (isAnalysisActive) videoRef.current?.focus();
-    else resumeButtonRef.current?.focus();
-  }, [isAnalysisActive, resumeTime]);
 
   useEffect(() => {
     if (focusAttachedVideo.current && isAnalysisActive && isVideoReady) {
@@ -251,7 +288,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }, [pending, pendingDeleteId]);
 
   useEffect(() => {
-    if ((!pending && pendingDeleteId === null && overlay === null && !isReviewMode) || !isAnalysisActive) return;
+    if ((!pending && pendingDeleteId === null && overlay === null && !isReviewMode) || !isAnalysisActive || exitState) return;
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.repeat || event.isComposing || event.defaultPrevented
         || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -266,26 +303,63 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     }
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
-  }, [pending, pendingDeleteId, overlay, isShortcutsOpen, isSessionOpen, isAnalysisActive, isReviewMode,
+  }, [exitState, pending, pendingDeleteId, overlay, isShortcutsOpen, isSessionOpen, isAnalysisActive, isReviewMode,
     handleCancel, handleCloseEvents, handleCloseShortcuts, handleCloseSession, handleExitReview, isPlayersOpen, handleClosePlayers]);
 
   function handleExit() {
-    const video = videoRef.current;
-    if (!video || !isVideoReady) return;
-    video.pause();
-    setResumeTime(video.currentTime);
-    setReviewIndex(null);
-    setOverlay(null);
-    onAnalysisActiveChange(false);
+    if (!isAnalysisActive || !videoUrl || !source.isCurrentActive(videoUrl) || exitState) return;
+    videoRef.current?.pause();
+    exitAttempt.current++;
+    exitInFlight.current = false;
+    exitOpen.current = true;
+    setExitState({ busy: false, exportError: false, needsRiskAcceptance: false });
   }
 
-  function handleResume() {
-    const video = videoRef.current;
-    if (!video || !isVideoReady || resumeTime === null) return;
-    video.pause();
-    video.currentTime = resumeTime;
+  function cancelExit() {
+    exitOpen.current = false;
+    exitAttempt.current++;
+    exitInFlight.current = false;
+    setExitState(null);
+    exitButtonRef.current?.focus();
+  }
+
+  async function confirmExit(exportBackup: boolean, acceptRisk = false) {
+    if (!exitState || !exitOpen.current || exitInFlight.current) return;
+    exitInFlight.current = true;
+    const attempt = exitAttempt.current;
+    if (exportBackup && !exportCurrentAnalysis()) {
+      exitInFlight.current = false;
+      setExitState({ ...exitState, busy: false, exportError: true });
+      return;
+    }
+    setExitState({ ...exitState, busy: true, exportError: false });
+    const saved = await recovery.settleForExit();
+    if (exitAttempt.current !== attempt) return;
+    exitInFlight.current = false;
+    if (!exportBackup && !saved && !acceptRisk) {
+      setExitState({ busy: false, exportError: false, needsRiskAcceptance: true });
+      return;
+    }
+    // Preserve committed domain/metadata. Suspend writes before resource/UI
+    // teardown so only a later lifecycle commit may replace local recovery.
+    recovery.suspend();
+    lifecycle.cancel();
+    source.discardCandidate();
+    videoRef.current?.pause();
+    source.clearActiveVideo();
+    resetEventFilters();
+    setPending(null);
+    setPendingDeleteId(null);
+    setShowSavedEvent(false);
+    setOverlay(null);
+    setExportError("");
     setError("");
-    onAnalysisActiveChange(true);
+    focusAttachedVideo.current = false;
+    returnToLanding.current = "landing";
+    setExitState(null);
+    exitAttempt.current++;
+    exitOpen.current = false;
+    onAnalysisActiveChange(false);
   }
 
   function resetEventFilters() {
@@ -294,48 +368,62 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    if (importedVideo) {
-      event.currentTarget.value = "";
-      setError("Use Reattach video to continue your imported session. Your session has been kept.");
-      return;
-    }
     const file = event.currentTarget.files?.[0];
-    if (!file) return;
+    if (!file || isAnalysisActive || exitState) return;
     // Allow selecting the same file again after a playback failure.
     event.currentTarget.value = "";
-    const result = source.selectNewVideo(file, () => {
-      session.resetAnalysisSession(new Date().toISOString());
-      resetEventFilters();
-      setOverlay(null);
-      setPendingDeleteId(null);
-      setShowSavedEvent(false);
-      setPending(null);
-      setResumeTime(null);
-      onAnalysisActiveChange(false);
-    });
+    const result = source.prepareReattachment(file, "new");
+    if (result.ok) lifecycle.stage({ source: "new" });
+    else lifecycle.cancel();
     setError(result.ok ? "" : result.error);
   }
 
-  function handleAttachVideo(file: File, metadata: SessionVideoMetadata) {
-    if (!importedVideo || videoUrl) return;
-    // Deliberately separate from handleFileChange: no analysis data or allocator resets.
-    const result = source.acceptReattachment(file, metadata);
-    setError(result.ok ? "" : result.error);
+  function finalizeNewVideo(token: number, url: string, duration: number | null) {
+    const prepared = source.candidate;
+    if (!lifecycle.isCurrent(token) || !prepared || !source.isCurrentCandidate(url)) return;
+    if (duration === null || !Number.isFinite(duration) || duration < 0) {
+      failPreparation(token, url);
+      return;
+    }
+    const metadata = { fileName: prepared.file.name, fileSize: prepared.file.size, duration };
+    lifecycle.commit(token, () => {
+      const result = source.activatePreparedVideo(prepared.file, metadata, false, () => {
+        videoRef.current?.pause();
+        if (videoRef.current) videoRef.current.currentTime = 0;
+        session.resetAnalysisSession(new Date().toISOString());
+        resetEventFilters();
+        setOverlay(null);
+        setPendingDeleteId(null);
+        setShowSavedEvent(false);
+        setPending(null);
+        onAnalysisActiveChange(true);
+        recovery.commit();
+      });
+      setError(result.ok ? "" : result.error);
+      return result.ok;
+    });
+  }
+
+  function failPreparation(token: number, url: string) {
+    if (!lifecycle.isCurrent(token) || !source.isCurrentCandidate(url)) return;
+    lifecycle.cancel();
+    source.discardCandidate();
+    setError("Video metadata could not be read. Please choose another video. Your session has been kept.");
   }
 
   function handleVideoError() {
+    if (!videoUrl || !source.isCurrentActive(videoUrl) || exitInFlight.current) return;
     if (source.handleActiveError()) {
       // A failed restored video must never run the normal session-clearing error path.
-      setResumeTime(null);
       setOverlay(null);
       setReviewIndex(null);
+      if (snapshot) lifecycle.stage({ source: "recovery", session: snapshot });
       onAnalysisActiveChange(false);
       setError("This video could not be played. Your session has been kept. Please reattach a supported video.");
       return;
     }
     resetEventFilters();
     setOverlay(null);
-    setResumeTime(null);
     onAnalysisActiveChange(false);
     session.clearEvents();
     setPendingDeleteId(null);
@@ -364,7 +452,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }
 
   function handleSave(playerId: number | undefined, details: EventDetails) {
-    if (!pending || !isVideoReady || !isAnalysisActive || isReviewMode || pending.type !== details.type) return;
+    if (exitState || !pending || !isVideoReady || !isAnalysisActive || isReviewMode || pending.type !== details.type) return;
     const saved = pending.mode === "edit"
       ? session.updateEvent(pending.original, playerId, details)
       : session.saveEvent(pending.timestamp, playerId, details);
@@ -382,24 +470,36 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     video.focus();
   }
 
-  if (recovery.blocked) return <section className="video-player" aria-label={t("recovery.group")}>
-    <SessionRecoveryPrompt bootstrap={recovery.bootstrap} recover={recovery.recover} discard={recovery.discard} />
-  </section>;
-
   return (
-    <section ref={recoveryFocusRef} tabIndex={-1} className="video-player" aria-label={t("video.group")}>
-      {!isAnalysisActive && <VideoPicker hasVideo={videoUrl !== null} videoName={videoName}
-        canResume={videoUrl !== null && isVideoReady && resumeTime !== null} hasResumeTime={resumeTime !== null}
-        importedVideo={importedVideo} events={events} playerCount={players.length} exportError={diagnosticText(exportError, t)}
-        resumeButtonRef={resumeButtonRef} onSelectVideo={handleFileChange} onResume={handleResume}
-        onImportSession={handleImportSession} onReattachVideo={handleAttachVideo} onExportSession={handleExportSession} />}
+    <section ref={landingRef} tabIndex={-1} className="video-player" aria-label={t("video.group")}>
+      {!isAnalysisActive && (!lifecycle.candidate || lifecycle.candidate.source === "new") && <LandingRecoveryCard {...recovery} continueRef={recoveryContinueRef}
+        onDiscarded={() => landingRef.current?.focus()} />}
+      {!isAnalysisActive && lifecycle.candidate && lifecycle.candidate.source !== "new" && <section className="panel recovery-preparation" aria-label={t("restore.selectVideo")}>
+        <h2>{t("restore.selectVideo")}</h2>
+        <VideoReattachment key={lifecycle.candidate.token} expected={lifecycle.candidate.session.video}
+          events={lifecycle.candidate.session.events} onCancel={cancelPreparation}
+          onAttach={(file, metadata, accepted) => finalizeRestoration(lifecycle.candidate!.token, file, metadata, accepted)} />
+      </section>}
+      {lifecycle.candidate?.source === "new" && source.candidate && <div className="video-preparation">
+        <p role="status">{t("lifecycle.preparing")}</p>
+        <video key={source.candidate.url} ref={preparationRef} src={source.candidate.url} hidden preload="metadata"
+          aria-label={t("reattach.preview")}
+          onLoadedMetadata={event => finalizeNewVideo(lifecycle.candidate!.token, source.candidate!.url,
+            event?.currentTarget.duration ?? preparationRef.current?.duration ?? videoRef.current?.duration ?? null)}
+          onError={() => failPreparation(lifecycle.candidate!.token, source.candidate!.url)} />
+        <button type="button" onClick={cancelPreparation}>{t("lifecycle.cancelVideo")}</button>
+      </div>}
+      {!isAnalysisActive && (!lifecycle.candidate || lifecycle.candidate.source === "new") && <VideoPicker isPreparingVideo={lifecycle.candidate?.source === "new"} onSelectVideo={handleFileChange}
+        onImportSession={handleImportSession} />}
+      {exitState && <ExitAnalysisDialog {...exitState} hasDraft={pending !== null}
+        autosaveUnavailable={recovery.autosave.state === "unavailable" || recovery.bootstrap.state === "invalid"}
+        onCancel={cancelExit} onConfirm={confirmExit} />}
       {error && <p className="error-message" role="alert">{diagnosticText(error, t)}</p>}
       {videoUrl && (
         <>
-          {/* Keep video and EventForm mounted while suspended so their state survives Exit. */}
-          <div className={`tagging-workspace${isReviewMode ? " tagging-workspace-review" : ""}`} hidden={!isAnalysisActive}>
+          <div className={`tagging-workspace${isReviewMode ? " tagging-workspace-review" : ""}`} hidden={!isAnalysisActive} inert={exitState !== null}>
             {!isReviewMode && <EventButtons disabled={eventActionsDisabled} shortcuts={eventShortcuts}
-              onSelect={handleEvent} onExit={handleExit} onOpenEvents={handleOpenEvents}
+              onSelect={handleEvent} onExit={handleExit} exitButtonRef={exitButtonRef} isExitOpen={exitState !== null} onOpenEvents={handleOpenEvents}
               eventsDisabled={eventsDisabled} isEventsOpen={isEventsOpen} eventsButtonRef={eventsButtonRef}
               onOpenShortcuts={handleOpenShortcuts} isShortcutsOpen={isShortcutsOpen} shortcutsButtonRef={shortcutsButtonRef}
               onOpenSession={handleOpenSession} isSessionOpen={isSessionOpen} sessionButtonRef={sessionButtonRef}
@@ -407,14 +507,8 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
             <div className="video-stage">
               <video key={videoUrl} ref={videoRef} src={videoUrl}
                 onLoadedMetadata={() => {
+                  if (!source.isCurrentActive(videoUrl)) return;
                   if (!isVideoReady) {
-                    if (importedVideo) {
-                      focusAttachedVideo.current = true;
-                      if (videoRef.current) {
-                        videoRef.current.pause();
-                        videoRef.current.currentTime = 0;
-                      }
-                    }
                     source.markActiveReady(videoRef.current?.duration ?? null);
                     onAnalysisActiveChange(true);
                   }
@@ -437,12 +531,12 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
                   onClose={handleCloseEvents} onSeek={seekToEvent} onStartReview={handleStartReview} />
               )}
               {isShortcutsOpen && isAnalysisActive && (
-                <ShortcutsPanel shortcuts={eventShortcuts} onChange={onEventShortcutsChange} onClose={handleCloseShortcuts} />
+                <ShortcutsPanel disabled={exitState !== null} shortcuts={eventShortcuts} onChange={onEventShortcutsChange} onClose={handleCloseShortcuts} />
               )}
               {isSessionOpen && isAnalysisActive && (
                 <SessionPanel onExportSession={handleExportSession} exportError={diagnosticText(exportError, t)}
                   autosave={recovery.autosave}
-                  onImportSession={handleImportSession} onClose={handleCloseSession} />
+                  onClose={handleCloseSession} />
               )}
               {isPlayersOpen && isAnalysisActive && (
                 <PlayersPanel players={players} events={events} onAdd={handleAddPlayer} onUpdate={handleUpdatePlayer}
@@ -456,14 +550,14 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
                   onExit={handleExitReview} />
               )}
               {!isReviewMode && !pending && savedEvent && (pendingDeleteId !== null ? (
-                <DeleteEventConfirmation event={savedEvent} disabled={!isVideoReady || !isAnalysisActive}
+                <DeleteEventConfirmation event={savedEvent} disabled={!isVideoReady || !isAnalysisActive || exitState !== null}
                   onCancel={handleCancel} onConfirm={handleConfirmDelete} />
               ) : (
                 <SavedEventSummary players={players} event={savedEvent} onEdit={handleEdit} onDelete={handleRequestDelete}
                   disabled={eventActionsDisabled} />
               ))}
               {pending && (
-                <EventForm players={players} pending={pending} initialEvent={pending.mode === "edit" ? pending.original : undefined} disabled={!isVideoReady || !isAnalysisActive}
+                <EventForm players={players} pending={pending} initialEvent={pending.mode === "edit" ? pending.original : undefined} disabled={!isVideoReady || !isAnalysisActive || exitState !== null}
                   onSave={handleSave} onCancel={handleCancel} />
               )}
             </div>

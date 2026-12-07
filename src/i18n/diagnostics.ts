@@ -17,7 +17,6 @@ const keys: Record<string, TranslationKey> = {
   "This video could not be opened. Please choose it again. Your session has been kept.": "video.probeError",
   "This video could not be played. Your session has been kept. Please reattach a supported video.": "video.playRestoredError",
   "This video format or codec is not supported by your browser. For best compatibility, use an MP4 video encoded with H.264.": "video.codecError",
-  "Use Reattach video to continue your imported session. Your session has been kept.": "video.useReattach",
   "Video metadata could not be read. Please choose another video. Your session has been kept.": "reattach.error"
 };
 

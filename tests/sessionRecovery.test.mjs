@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit } from "./helpers/exitAnalysis.mjs";
 
 const plain = value => JSON.parse(JSON.stringify(value));
 const tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -31,13 +32,14 @@ function orchestration(store, initial = null) {
   const hook = h.load("src/hooks/useSessionRecovery.ts").useSessionRecovery;
   let snapshot = initial, state, applied = [];
   function Component() {
-    state = hook(snapshot, value => { applied.push(value); snapshot = value; }, store);
+    state = hook(snapshot, value => { applied.push(value); }, store);
     return null;
   }
   const update = () => h.render(Component, {}, ctx);
   update();
   return { h, ctx, update, applied, get state() { return state; },
-    setSnapshot(value) { snapshot = value; update(); },
+    setSnapshot(value) { snapshot = value; state.commit(); update(); },
+    finalize() { snapshot = applied.at(-1); state.commit(); update(); },
     async settle() { await tick(); update(); await tick(); update(); },
   };
 }
@@ -92,15 +94,16 @@ test("slow save A cannot overtake B or resurrect data after an ordered clear", a
   assert.deepEqual(calls, ["A", "B", "clear", "C"]); assert.equal(record, "C");
 });
 
-test("bootstrap blocks writes until load and an explicit Recover decision, preserving IDs and metadata", async () => {
+test("bootstrap protects writes; Recover stages only and final commit preserves IDs and metadata", async () => {
   const loading = deferred(), store = memoryStore(fixture()); store.load = () => loading.promise;
   const s = orchestration(store, fixture().session);
-  assert.equal(s.state.bootstrap.state, "checking"); assert(s.state.blocked);
+  assert.equal(s.state.bootstrap.state, "checking");
   s.update(); await tick(); assert.equal(store.calls.length, 0);
   loading.resolve(fixture()); await s.settle();
   assert.equal(s.state.bootstrap.state, "available"); assert.equal(store.calls.length, 0);
   s.state.recover(); s.update(); await s.settle();
-  assert.equal(s.state.blocked, false); assert.deepEqual(plain(s.applied[0]), fixture().session);
+  assert.deepEqual(plain(s.applied[0]), fixture().session); assert.equal(store.calls.length, 0);
+  s.finalize(); await s.settle();
   assert.equal(store.record.session.nextPlayerId, 8); assert.equal(store.record.session.events[0].playerId, 7);
   assert.equal(s.state.autosave.state, "saved"); assert.equal(s.state.autosave.savedAt, store.record.savedAt);
   const count = store.calls.length; s.update(); await s.settle(); assert.equal(store.calls.length, count);
@@ -114,9 +117,9 @@ test("invalid recovery is preserved until discard finishes; empty landing is nev
   await s.settle(); assert.equal(s.state.bootstrap.state, "invalid");
   s.update(); await tick(); assert.deepEqual(store.record, invalid); assert.deepEqual(store.calls, ["load"]);
   const discard = s.state.discard(); s.update(); await tick();
-  assert.equal(s.state.bootstrap.state, "discarding"); assert(s.state.blocked);
+  assert.equal(s.state.bootstrap.state, "discarding");
   clearing.resolve(); await discard; await s.settle();
-  assert.equal(s.state.blocked, false); assert.deepEqual(store.calls, ["load", "clear"]);
+  assert.equal(s.state.bootstrap.state, "resolved"); assert.deepEqual(store.calls, ["load", "clear"]);
   s.h.dispose(s.ctx);
   const empty = memoryStore(), fresh = orchestration(empty);
   await fresh.settle(); assert.equal(fresh.state.autosave.state, "ready"); assert.deepEqual(empty.calls, ["load"]);
@@ -130,7 +133,7 @@ for (const operation of ["load", "save", "clear"]) test(`${operation} failure re
   await s.settle();
   if (operation === "clear") { await s.state.discard(); await s.settle(); }
   if (operation === "save") { s.setSnapshot(fixture().session); await s.settle(); }
-  assert.equal(s.state.blocked, false); assert.equal(s.state.autosave.state, "unavailable");
+  assert.equal(s.state.autosave.state, "unavailable");
   s.setSnapshot({ ...fixture().session, nextEventId: 11 }); await s.settle();
   assert.equal(s.state.autosave.state, "unavailable");
   s.h.dispose(s.ctx);
@@ -162,7 +165,7 @@ function workspace(store) {
   let failUrl = false, active = false, tree;
   const h = createHarness(undefined, { URL: { createObjectURL() { if (failUrl) throw Error("url"); return "blob:active"; }, revokeObjectURL() {} } });
   const ctx = h.context(true), names = ["VideoPlayer", "SessionImport", "VideoReattachment", "EventButtons", "EventForm", "EventsPanel",
-    "PlayersPanel", "SessionPanel", "SessionRecoveryPrompt", "SavedEventSummary", "DeleteEventConfirmation", "ReviewControls"];
+    "PlayersPanel", "SessionPanel", "LandingRecoveryCard", "SessionRecoveryPrompt", "SavedEventSummary", "DeleteEventConfirmation", "ReviewControls"];
   const components = Object.fromEntries(names.map(name => [name, h.load(`src/components/${name}.tsx`).default]));
   const update = () => tree = h.render(components.VideoPlayer, { isAnalysisActive: active, onAnalysisActiveChange: value => active = value,
     eventShortcuts: h.load("src/config/eventShortcuts.ts").DEFAULT_EVENT_SHORTCUTS, recoveryStore: store }, ctx);
@@ -179,12 +182,12 @@ function workspace(store) {
 
 test("workspace recovery uses the import/reattach path; accepted video updates metadata and historical IDs remain safe", async () => {
   const store = memoryStore(fixture()), s = workspace(store);
-  assert(s.component("SessionRecoveryPrompt")); assert.equal(s.component("SessionImport"), undefined);
-  await s.settle(); s.component("SessionRecoveryPrompt").props.recover(); s.update(); await s.settle();
+  assert.equal(s.component("SessionRecoveryPrompt"), undefined); assert(s.component("SessionImport"));
+  await s.settle(); s.component("LandingRecoveryCard").props.recover(); s.update(); await s.settle();
   assert(s.component("VideoReattachment")); assert.equal(nodes(s.tree, n => n.type === "video").length, 0);
   assert.deepEqual(store.record.session.events, fixture().session.events);
   const selected = { fileName: "different.webm", fileSize: 99, duration: 900 };
-  s.component("VideoReattachment").props.onAttach({ name: selected.fileName, type: "video/webm", size: 99 }, selected);
+  s.component("VideoReattachment").props.onAttach({ name: selected.fileName, type: "video/webm", size: 99 }, selected, true);
   s.update(); await s.settle(); assert.deepEqual(store.record.session.video, selected);
   s.h.media.duration = 900; s.ready(); await s.settle();
   s.component("EventButtons").props.onOpenPlayers(); s.update();
@@ -231,26 +234,26 @@ test("workspace saves committed event/roster CRUD but ignores drafts, filters, R
   s.h.dispose(s.ctx);
 });
 
-test("invalid/cancelled imports and failed new-video preparation never change recovery; valid import replaces it", async () => {
+test("invalid/cancelled staged imports and failed video preparation preserve recovery; accepted import replaces it", async () => {
   const store = memoryStore(), s = workspace(store); await s.settle(); s.select(); s.ready(); await s.settle();
-  s.component("EventButtons").props.onOpenSession(); s.update();
-  const imported = s.h.context(); let tree;
-  const render = () => tree = s.h.render(s.components.SessionImport, { onImport: s.component("SessionPanel").props.onImportSession }, imported);
-  const read = async content => { await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => content }], value: "" } }); render(); };
+  await confirmExit(s.h, s.update);
   const before = plain(store.record), count = store.calls.length;
-  render(); await read("bad"); await read(JSON.stringify(fixture().session));
-  nodes(tree, n => n.type === "button" && text(n) === "Cancel")[0].props.onClick(); render(); await s.settle();
+  const imported = s.h.context(); let tree;
+  const render = () => tree = s.h.render(s.components.SessionImport, s.component("SessionImport").props, imported);
+  render(); await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => "bad" }], value: "" } }); render();
+  assert(text(tree).includes("This analysis could not be loaded."));
+  s.component("SessionImport").props.onImport(fixture().session); s.update(); await s.settle();
   assert.deepEqual(store.record, before); assert.equal(store.calls.length, count);
-  s.component("SessionPanel").props.onClose(); s.update();
-  s.component("EventButtons").props.onExit(); s.update(); s.failUrl(true); s.select(); await s.settle();
+  s.component("VideoReattachment").props.onCancel(); s.update(); s.failUrl(true); s.select(); await s.settle();
   assert.deepEqual(store.record, before); assert.equal(store.calls.length, count);
-  s.failUrl(false); s.select(); await s.settle(); assert.equal(store.record.session.nextEventId, 1);
-  s.ready(); s.component("EventButtons").props.onOpenSession(); s.update();
-  s.component("SessionPanel").props.onImportSession(fixture().session); s.update(); await s.settle();
-  assert(s.component("VideoReattachment")); assert.deepEqual(store.record.session.events, fixture().session.events);
+  s.failUrl(false); s.select(); s.ready(); await s.settle(); assert.equal(store.record.session.nextEventId, 1);
+  await confirmExit(s.h, s.update); s.component("SessionImport").props.onImport(fixture().session); s.update(); await s.settle();
+  const waiting = plain(store.record); assert.notDeepEqual(waiting.session.events, fixture().session.events);
+  const video = fixture().session.video;
+  assert(s.component("VideoReattachment").props.onAttach({ name: video.fileName, type: "video/mp4", size: video.fileSize }, video)); s.update(); await s.settle();
+  assert.deepEqual(store.record.session.events, fixture().session.events); assert(!store.calls.includes("clear"));
   s.h.dispose(imported); s.h.dispose(s.ctx);
 });
-
 test("normal playback failure autosaves cleared history while retaining session metadata; storage failure leaves analysis usable", async () => {
   const store = memoryStore(), s = workspace(store); await s.settle(); s.select(); s.ready(); await s.settle();
   s.component("EventButtons").props.onSelect("custom"); s.update();

@@ -15,6 +15,8 @@ type Props = {
   shortcuts: EventShortcuts;
   onSelect: (type: EventType) => void;
   onExit: () => void;
+  exitButtonRef: Ref<HTMLButtonElement>;
+  isExitOpen: boolean;
   onOpenEvents: () => void;
   eventsDisabled: boolean;
   isEventsOpen: boolean;
@@ -30,7 +32,7 @@ type Props = {
   playersButtonRef: Ref<HTMLButtonElement>;
 };
 
-export default function EventButtons({ disabled, shortcuts, onSelect, onExit,
+export default function EventButtons({ disabled, shortcuts, onSelect, onExit, exitButtonRef, isExitOpen,
   onOpenEvents, eventsDisabled, isEventsOpen, eventsButtonRef, onOpenShortcuts, isShortcutsOpen, shortcutsButtonRef,
   onOpenSession, isSessionOpen, sessionButtonRef,
   onOpenPlayers, isPlayersOpen, playersButtonRef }: Props) {
@@ -63,7 +65,8 @@ export default function EventButtons({ disabled, shortcuts, onSelect, onExit,
               <button ref={sessionButtonRef} type="button" disabled={eventsDisabled}
                 aria-expanded={isSessionOpen} aria-controls={isSessionOpen ? "session-panel" : undefined}
                 aria-haspopup="dialog" onClick={onOpenSession}>{t("nav.session")}</button>
-              <button className="analysis-exit" type="button" onClick={onExit}>{t("nav.exit")}</button>
+              <button ref={exitButtonRef} className="analysis-exit" type="button" aria-haspopup="dialog"
+                aria-expanded={isExitOpen} onClick={onExit}>{t("nav.exit")}</button>
             </div>
           )}
         </div>

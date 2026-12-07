@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
+import { confirmExit } from "./helpers/exitAnalysis.mjs";
 
 function mountPanel(h, props = {}, modal = {
   open: false,
@@ -25,11 +26,10 @@ function mountPanel(h, props = {}, modal = {
   return { tree, rawTree, modal, ctx, Panel };
 }
 
-test("landing separates How to use from Select video and Import session, and omits help from analysis/Resume", () => {
+test("landing separates How to use from Select video and Import session, and restores full landing help after confirmed Exit", async () => {
   const h = createHarness(), ctx = h.context(true);
   const Video = h.load("src/components/VideoPlayer.tsx").default;
   const Help = h.load("src/components/HowToUse.tsx").default;
-  const Buttons = h.load("src/components/EventButtons.tsx").default;
   const Import = h.load("src/components/SessionImport.tsx").default;
   const { DEFAULT_EVENT_SHORTCUTS } = h.load("src/config/eventShortcuts.ts");
   let active = false, tree;
@@ -69,14 +69,14 @@ test("landing separates How to use from Select video and Import session, and omi
   update();
   nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata(); update();
   assert(active); assert.equal(nodes(tree, n => n.type === Help).length, 0);
-  nodes(tree, n => n.type === Buttons)[0].props.onExit(); update();
-  assert(!active); assert.equal(nodes(tree, n => n.type === Help).length, 0);
-  const resume = nodes(tree, n => n.type === "button" && text(n) === "Resume analysis")[0];
-  assert(resume); resume.props.onClick(); update(); assert(active);
+  await confirmExit(h, update);
+  assert(!active); assert.equal(nodes(tree, n => n.type === Help).length, 1);
+  assert.equal(nodes(tree, n => n.type === "video").length, 0);
+  assert.equal(nodes(tree, n => n.type === "button" && text(n) === "Resume analysis").length, 0);
   h.dispose(helpCtx); h.dispose(ctx); assert.equal(h.listeners.size, 0);
 });
 
-for (const action of ["Close", "Escape"]) test(`${action} closes the native help modal and returns focus without global Escape listeners`, () => {
+for (const action of ["Close", "Escape"]) test(`${action} closes the native help modal and returns focus without global Escape listeners`, async () => {
   const h = createHarness(), Help = h.load("src/components/HowToUse.tsx").default;
   const launcherCtx = h.context();
   const events = [];
@@ -119,7 +119,7 @@ for (const action of ["Close", "Escape"]) test(`${action} closes the native help
   assert.equal(h.listeners.size, 0);
 });
 
-test("help contains seven ordered sections, exact Quick Seek pairs and platform Save shortcuts without a separate Important block", () => {
+test("help contains seven ordered sections, exact Quick Seek pairs and platform Save shortcuts without a separate Important block", async () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   assert.equal(text(nodes(tree, n => n.type === "h2")[0]), "How to use MatchMark");
   assert(text(tree).includes("MatchMark lets you tag, filter and review football events directly from a local video."));
@@ -142,27 +142,27 @@ test("help contains seven ordered sections, exact Quick Seek pairs and platform 
   h.dispose(ctx);
 });
 
-test("session guide distinguishes local recovery from portable JSON backups and requires video reattachment", () => {
+test("session guide distinguishes local recovery from portable JSON backups and requires video reattachment", async () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const session = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-session-title")[0];
   assert(session); assert.equal(session.type, "section");
   const heading = nodes(session, n => n.props?.id === session.props["aria-labelledby"])[0];
   assert.equal(heading.type, "h3"); assert.equal(text(heading), "6. Save and restore a session");
   assert(text(session).includes("Session → Export session to save your current analysis as a local JSON file."));
-  assert(text(session).includes("Session → Import session to restore your events, player roster and session data."));
-  assert(text(session).includes("Import session is also available on the start screen."));
-  assert(text(session).includes("choose Reattach video and select the original local video"));
+  assert(text(session).includes("From the landing screen, choose Load analysis"));
+  assert(text(session).includes("A matching video opens the analysis automatically."));
+  assert(text(session).includes("select the original local video"));
   assert(text(session).includes("The video itself is not stored in the session file."));
   assert(text(session).includes("The session file contains analysis data and video metadata only."));
   assert.equal(text(nodes(session, n => n.props?.["aria-label"] === "Session workflow")[0]),
-    "Analyze → Export session → Close the browser → Import session later → Reattach the original video → Continue analysis");
+    "Analyze → Export session → Close the browser → Load analysis later → Select the original video → Analysis opens");
   const screenshot = nodes(session, n => n.type === "img")[0];
   assert.equal(screenshot.props.src, "/src/assets/how-to-use/session.png");
   assert.equal(screenshot.props.alt, "MatchMark Session panel with Export session and Import session buttons");
   assert.equal(nodes(session, n => n.props?.className === "how-to-use-screenshot").length, 1);
   const warning = nodes(session, n => n.props?.className === "how-to-use-session-warning")[0];
   assert(warning); assert.equal(warning.type, "p");
-  assert.equal(text(warning), "MatchMark automatically keeps a local recovery copy in this browser when autosave is available. Use Export session when you want a portable backup. The video itself is not stored and must be reattached after recovery.");
+  assert.equal(text(warning), "MatchMark automatically keeps a local recovery copy in this browser when autosave is available. Use Export session when you want a portable backup. The video itself is not stored and must be reattached after recovery. Exit offers a portable JSON backup and returns to the landing after confirmation. Cancel keeps unfinished events; confirmed Exit discards them. To continue, choose Latest autosaved analysis → Continue and select the original video.");
   assert.equal(nodes(tree, n => n.props?.className === "how-to-use-session-warning").length, 1);
   assert(!text(tree).includes("does not save sessions automatically yet"));
   assert(!text(tree).includes("Settings"));
@@ -171,7 +171,7 @@ test("session guide distinguishes local recovery from portable JSON backups and 
   h.dispose(ctx);
 });
 
-test("Players guide explains roster editing and event assignment with the supplied Players screenshot", () => {
+test("Players guide explains roster editing and event assignment with the supplied Players screenshot", async () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const players = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-players")[0];
   assert(players); assert.equal(players.props.className, "how-to-use-step");
@@ -183,7 +183,7 @@ test("Players guide explains roster editing and event assignment with the suppli
   h.dispose(ctx);
 });
 
-test("all six supplied screenshots render in workflow order using the exact local filenames", () => {
+test("all six supplied screenshots render in workflow order using the exact local filenames", async () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const images = nodes(tree, n => n.type === "img");
   assert.deepEqual(images.map(image => image.props.src), [
@@ -196,7 +196,7 @@ test("all six supplied screenshots render in workflow order using the exact loca
   h.dispose(ctx);
 });
 
-test("missing screenshots render honest text slots without broken images or nonexistent imports", () => {
+test("missing screenshots render honest text slots without broken images or nonexistent imports", async () => {
   const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts"))
     ? "export const howToUseScreenshots = {};" : source);
   const { tree, ctx, modal } = mountPanel(h);
@@ -207,7 +207,7 @@ test("missing screenshots render honest text slots without broken images or none
   assert.equal(h.listeners.size, 0);
 });
 
-test("a partial local screenshot manifest renders supplied images with descriptive alt text and retains missing slots", () => {
+test("a partial local screenshot manifest renders supplied images with descriptive alt text and retains missing slots", async () => {
   const supplied = { "load-video": "/assets/load-video-test.png", "review-events": "/assets/review-events-test.png" };
   const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts"))
     ? `export const howToUseScreenshots = ${JSON.stringify(supplied)};` : source);

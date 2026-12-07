@@ -39,8 +39,8 @@ function candidateSetup(onAttach = () => {}, customExpected = expected) {
   let serial = 0; const released = [], allocated = [];
   const h = createHarness(undefined, { URL: { createObjectURL(value) { allocated.push(value); return `blob:candidate-${++serial}`; }, revokeObjectURL(url) { released.push(url); } } });
   const Component = h.load("src/components/VideoReattachment.tsx").default, ctx = h.context(); let tree;
-  ctx.refs[0] = { current: { click() {} } };
-  const update = () => tree = h.render(Component, { expected: customExpected, events, onAttach }, ctx);
+  ctx.refs[0] = { current: { click() {}, addEventListener() {}, removeEventListener() {} } };
+  const update = () => tree = h.render(Component, { expected: customExpected, events, onAttach: (...args) => { onAttach(...args); return true; }, onCancel() {} }, ctx);
   const select = (chosen = file) => { nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: chosen ? [chosen] : [], value: "file" } }); update(); };
   const loaded = duration => { nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata({ currentTarget: { duration } }); update(); };
   const click = label => { nodes(tree, n => n.type === "button" && text(n) === label)[0].props.onClick(); update(); };
@@ -62,26 +62,27 @@ test("picker Cancel, invalid file, metadata error and unreadable duration never 
 test("mismatch requires Use anyway; Choose another and Cancel release candidates without applying", () => {
   const attached = [], s = candidateSetup((...args) => attached.push(args));
   s.select({ ...file, name: "different.mp4" }); s.loaded(50);
-  assert(text(s.tree).includes("This video may not match")); assert(text(s.tree).includes("shorter than some imported event"));
+  assert(text(s.tree).includes("This video may not match")); assert.equal(nodes(s.tree, n => n.type === "dl").length, 0);
   assert.equal(attached.length, 0);
   s.click("Choose another video"); assert.equal(attached.length, 0); assert.equal(s.released.length, 1);
-  s.select(); s.loaded(1000); s.click("Cancel"); assert.equal(attached.length, 0); assert.equal(s.released.length, 2);
+  s.select(); s.click("Cancel"); assert.equal(attached.length, 0); assert.equal(s.released.length, 2);
   s.select({ ...file, size: 1 }); s.loaded(1000); s.click("Use this video anyway");
   assert.equal(attached.length, 1); assert.equal(attached[0][1].fileSize, 1);
   s.h.dispose(s.ctx); assert.equal(s.released.length, 3);
 });
 
-test("matching candidate requires Continue; probe URLs release on unmount and stale events are ignored", () => {
+test("matching candidate attaches automatically once; probe cleanup and stale-event protection remain", () => {
   const attached = [], s = candidateSetup((...args) => attached.push(args));
   s.select(); const old = nodes(s.tree, n => n.type === "video")[0];
   s.click("Cancel"); s.select(); old.props.onLoadedMetadata({ currentTarget: { duration: 1 } }); s.update();
-  assert(text(s.tree).includes("Reading video metadata"));
-  s.loaded(1000); assert(text(s.tree).includes("Video matches the imported session metadata"));
-  assert(text(s.tree).includes("does not prove file identity")); assert.equal(attached.length, 0);
-  s.click("Continue analysis"); assert.equal(attached.length, 1); assert.equal(attached[0][0], file);
+  assert(text(s.tree).includes("Checking video"));
+  const current = nodes(s.tree, n => n.type === "video")[0]; s.loaded(1000);
+  current.props.onLoadedMetadata({ currentTarget: { duration: 1000 } }); s.update();
+  assert.equal(attached.length, 1); assert.equal(attached[0][0], file);
+  assert.equal(nodes(s.tree, n => n.type === "dl").length, 0);
+  assert.equal(nodes(s.tree, n => n.type === "button" && text(n) === "Continue analysis").length, 0);
   s.h.dispose(s.ctx); old.props.onError(); assert.equal(s.released.length, 2);
 });
-
 function workspaceSetup() {
   const released = [], allocated = []; let serial = 0, exported, active = false, tree;
   const h = createHarness(undefined, { URL: { createObjectURL(value) { allocated.push(value); return `blob:active-${++serial}`; }, revokeObjectURL(url) { released.push(url); } } });
@@ -97,20 +98,22 @@ function workspaceSetup() {
   const component = name => nodes(tree, n => n.type === components[name])[0];
   update(); const parsed = parseSession(utils.serializeSession(session)); assert(parsed.valid);
   component("SessionImport").props.onImport(parsed.session); update();
-  const exportWaiting = () => { nodes(tree, n => n.type === "button" && text(n) === "Export session")[0].props.onClick(); update(); return exported; };
+  const exportWaiting = () => {
+    component("EventButtons").props.onOpenSession(); update(); component("SessionPanel").props.onExportSession(); update();
+    component("SessionPanel").props.onClose(); update(); return exported;
+  };
   const attach = () => { component("VideoReattachment").props.onAttach(file, expected); update(); nodes(tree, n => n.type === "video")[0].props.onLoadedMetadata(); update(); };
   return { h, ctx, component, update, attach, exportWaiting, session, released, allocated, get exported() { return exported; }, get tree() { return tree; }, get active() { return active; } };
 }
 
 test("export/import/validate/apply/reattach supports tagging, Review, CRUD and metadata-preserving export", () => {
-  const s = workspaceSetup(), before = plain(s.exportWaiting());
+  const s = workspaceSetup(), before = plain(s.session);
   const Reattach = s.h.load("src/components/VideoReattachment.tsx").default, probeCtx = s.h.context(); let probe;
   const renderProbe = () => probe = s.h.render(Reattach, s.component("VideoReattachment").props, probeCtx);
   renderProbe(); nodes(probe, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [file], value: "file" } }); renderProbe();
-  nodes(probe, n => n.type === "video")[0].props.onLoadedMetadata({ currentTarget: { duration: 1000 } }); renderProbe();
-  nodes(probe, n => n.type === "button" && text(n) === "Continue analysis")[0].props.onClick(); s.update();
-  s.h.dispose(probeCtx); assert.equal(s.released.length, 1);
   s.h.media.currentTime = 22;
+  nodes(probe, n => n.type === "video")[0].props.onLoadedMetadata({ currentTarget: { duration: 1000 } }); s.update();
+  s.h.dispose(probeCtx); assert.equal(s.released.length, 1);
   nodes(s.tree, n => n.type === "video")[0].props.onLoadedMetadata(); s.update();
   assert(s.active); assert.equal(s.h.media.currentTime, 0); assert.equal(s.component("VideoReattachment"), undefined);
   assert(!text(s.tree).includes("Session imported."));
@@ -150,20 +153,20 @@ test("export/import/validate/apply/reattach supports tagging, Review, CRUD and m
 });
 
 test("active restored video failure preserves imported session and allows retry", () => {
-  const s = workspaceSetup(), before = plain(s.exportWaiting());
+  const s = workspaceSetup(), before = plain(s.session);
   s.component("VideoReattachment").props.onAttach(file, expected); s.update();
   nodes(s.tree, n => n.type === "video")[0].props.onError(); s.update();
   assert(s.component("VideoReattachment")); assert.equal(s.active, false);
-  for (const key of ["events", "players", "nextEventId", "nextPlayerId", "video", "createdAt", "match"]) assert.deepEqual(plain(s.exportWaiting()[key]), before[key]);
   s.attach(); assert(s.active);
+  for (const key of ["events", "players", "nextEventId", "nextPlayerId", "video", "createdAt", "match"]) assert.deepEqual(plain(s.exportWaiting()[key]), before[key]);
   nodes(s.tree, n => n.type === "video")[0].props.onError(); s.update(); assert(s.component("VideoReattachment"));
-  assert.deepEqual(plain(s.exportWaiting().events), before.events);
+  s.attach(); assert.deepEqual(plain(s.exportWaiting().events), before.events);
   s.h.dispose(s.ctx); assert.equal(s.released.length, s.allocated.length);
 });
 
 test("mismatch accepted metadata replaces only video reference in the next export", () => {
   const s = workspaceSetup(), selected = { fileName: "different.webm", fileSize: 2, duration: 900 };
-  s.component("VideoReattachment").props.onAttach({ name: selected.fileName, type: "video/webm", size: 2 }, selected); s.update();
+  s.component("VideoReattachment").props.onAttach({ name: selected.fileName, type: "video/webm", size: 2 }, selected, true); s.update();
   s.h.media.duration = 900; nodes(s.tree, n => n.type === "video")[0].props.onLoadedMetadata(); s.update();
   s.component("EventButtons").props.onOpenSession(); s.update(); s.component("SessionPanel").props.onExportSession(); s.update();
   assert.deepEqual(plain(s.exported.video), selected); assert.deepEqual(plain(s.exported.events), plain(s.session.events));

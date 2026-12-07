@@ -26,7 +26,7 @@ export function useVideoSource() {
   // No File or Object URL is exposed through this persistence-facing value.
   const [sessionVideo, setSessionVideo] = useState<SessionVideoMetadata | null>(null);
   const ownedUrls = useRef(new Set<string>());
-  const lifecycle = useRef<{ candidateUrl: string | null }>({ candidateUrl: null });
+  const lifecycle = useRef<{ candidateUrl: string | null; activeUrl: string | null }>({ candidateUrl: null, activeUrl: null });
 
   useEffect(() => {
     // Release after the DOM has stopped using replaced/discarded sources. Tracking all
@@ -44,6 +44,7 @@ export function useVideoSource() {
     const live = lifecycle.current;
     return () => {
       live.candidateUrl = null;
+      live.activeUrl = null;
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
     };
@@ -62,6 +63,7 @@ export function useVideoSource() {
     catch { return { ok: false, error: "This video could not be opened. Your current session has been kept. Please try again." }; }
     // The caller resets its workflow only after allocation succeeds, before activation.
     beforeActivate();
+    lifecycle.current.activeUrl = url;
     setSessionVideo(fileMetadata(file, null));
     setActive({ file, url, metadata: fileMetadata(file, null), ready: false, reattachmentMetadata: null });
     return { ok: true };
@@ -71,6 +73,7 @@ export function useVideoSource() {
     let url: string;
     try { url = createUrl(file); }
     catch { return { ok: false, error: "This video could not be attached. Your imported session has been kept. Please try again." }; }
+    lifecycle.current.activeUrl = url;
     setSessionVideo({ ...metadata });
     setActive({ file, url, metadata: { ...metadata }, ready: false, reattachmentMetadata: { ...metadata } });
     return { ok: true };
@@ -82,7 +85,27 @@ export function useVideoSource() {
     setImportedVideo(null);
   }
 
+  function activatePreparedVideo(file: File, metadata: SessionVideoMetadata, restored: boolean,
+    beforeActivate: () => void): SourceResult {
+    let url: string;
+    try { url = createUrl(file); }
+    catch { return { ok: false, error: restored
+      ? "This video could not be attached. Your imported session has been kept. Please try again."
+      : "This video could not be opened. Your current session has been kept. Please try again." }; }
+    // All fallible resource preparation precedes domain application. The probe
+    // already established metadata readiness; its URL keeps its own owner.
+    beforeActivate();
+    lifecycle.current.activeUrl = url;
+    setSessionVideo({ ...metadata });
+    setImportedVideo(null);
+    setActive({ file, url, metadata: { ...metadata }, ready: true,
+      reattachmentMetadata: restored ? { ...metadata } : null });
+    discardCandidate();
+    return { ok: true };
+  }
+
   function clearActiveVideo(): void {
+    lifecycle.current.activeUrl = null;
     setActive(null);
   }
 
@@ -108,7 +131,7 @@ export function useVideoSource() {
     setCandidate(null);
   }
 
-  function prepareReattachment(file: File): SourceResult {
+  function prepareReattachment(file: File, context: "new" | "restore" = "restore"): SourceResult {
     discardCandidate();
     if (!isSupportedVideoFile(file)) return { ok: false, error: VIDEO_FORMAT_ERROR };
     try {
@@ -117,7 +140,9 @@ export function useVideoSource() {
       setCandidate({ file, url, metadata: null });
       return { ok: true };
     } catch {
-      return { ok: false, error: "This video could not be opened. Please choose it again. Your session has been kept." };
+      return { ok: false, error: context === "new"
+        ? "This video could not be opened. Your current session has been kept. Please try again."
+        : "This video could not be opened. Please choose it again. Your session has been kept." };
     }
   }
 
@@ -125,14 +150,16 @@ export function useVideoSource() {
     return lifecycle.current.candidateUrl === url;
   }
 
-  function recordCandidateMetadata(url: string, duration: number): void {
-    if (!isCurrentCandidate(url)) return;
-    setCandidate(current => current?.url === url ? { ...current, metadata: fileMetadata(current.file, duration) } : current);
+  function recordCandidateMetadata(url: string, duration: number): SessionVideoMetadata | null {
+    if (!isCurrentCandidate(url) || candidate?.url !== url) return null;
+    const metadata = fileMetadata(candidate.file, duration);
+    setCandidate(current => current?.url === url ? { ...current, metadata } : current);
+    return metadata;
   }
 
   return {
-    active, candidate, importedVideo, sessionVideo, selectNewVideo, acceptReattachment, markActiveReady,
+    active, candidate, importedVideo, sessionVideo, selectNewVideo, acceptReattachment, activatePreparedVideo, markActiveReady,
     clearActiveVideo, detachForImport, handleActiveError, prepareReattachment, discardCandidate,
-    isCurrentCandidate, recordCandidateMetadata,
+    isCurrentCandidate, recordCandidateMetadata, isCurrentActive: (url: string) => lifecycle.current.activeUrl === url,
   };
 }
