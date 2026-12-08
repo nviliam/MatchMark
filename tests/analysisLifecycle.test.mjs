@@ -45,7 +45,7 @@ function workspace(store = memory()) {
       resetAnalysisSession(value) { count.reset++; state.resetAnalysisSession(value); },
     };
   };
-  const names = ["VideoPlayer", "ExitAnalysisDialog", "LandingRecoveryCard", "SessionRecoveryPrompt", "SessionImport", "VideoReattachment", "EventButtons",
+  const names = ["VideoPlayer", "ExitAnalysisDialog", "LandingRecoveryCard", "SessionImport", "VideoReattachment", "EventButtons",
     "EventForm", "EventsPanel", "ReviewControls", "ShortcutsPanel", "PlayersPanel", "SessionPanel", "SavedEventSummary"];
   const components = Object.fromEntries(names.map(name => [name, h.load(`src/components/${name}.tsx`).default]));
   const ctx = h.context(true), cardCtx = h.context();
@@ -457,7 +457,7 @@ for (const state of ["missing", "valid", "checking", "invalid", "unavailable", "
   const s = workspace(store); await s.settle();
   assert(s.component("SessionImport"));
   assert(nodes(s.tree, n => n.type === "input" && n.props.accept?.includes("video/mp4"))[0]);
-  assert.equal(s.component("SessionRecoveryPrompt"), undefined);
+  assert.equal(nodes(s.tree, n => n.type === "dialog").length, 0);
   const card = s.card(); assert.equal(nodes(card, n => n.type === "dialog").length, 0);
   assert.equal(!!button(card, "Continue"), state === "valid");
   if (state === "valid") {
@@ -612,7 +612,7 @@ for (const finishBeforeLoad of [false, true]) test(`late bootstrap leaves the us
   if (finishBeforeLoad) s.ready(100);
   await s.settle(); assert(!store.calls.includes("save")); assert.equal(s.count.apply, 0);
   loading.resolve(fixture()); await s.settle();
-  assert.equal(s.count.apply, 0); assert.equal(s.component("SessionRecoveryPrompt"), undefined);
+  assert.equal(s.count.apply, 0); assert.equal(nodes(s.tree, n => n.type === "dialog").length, 0);
   if (!finishBeforeLoad) { assert.equal(s.video().key, candidate.key); assert.deepEqual(store.record, fixture()); s.ready(100); await s.settle(); }
   assert.equal(s.count.reset, 1); assert(s.active); assert.equal(store.record.session.video.fileName, "chosen.mp4"); s.dispose();
 });

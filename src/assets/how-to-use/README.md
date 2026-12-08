@@ -1,68 +1,23 @@
-# How to use – valódi MatchMark screenshotok
+# How to Use screenshot requirements
 
-Az útmutató a felhasználó által bemásolt hat valódi, lokális MatchMark screenshotot
-használja. A `screenshots.ts` manifest importálja és rendeli őket a megfelelő lépéshez.
-Nincs külső kép-URL vagy generált mockup.
+The six existing local PNGs are imported by `screenshots.ts`. Phase D changes no images and generates none. The guide keeps their current imports; alt text describes the existing image rather than pretending it already shows the new UI. Screenshots remain English-only; surrounding text and preview controls are localized.
 
-Bekötött fájlok (a kis- és nagybetűk pontosan számítanak):
-
-| Fájlnév | Manifest kulcs | Tartalom |
+| Asset | Required manual action | Required content |
 | --- | --- | --- |
-| `load-video.png` | `load-video` | A kezdőképernyő a Select video és How to use gombbal. |
-| `tag-events.png` | `tag-events` | Analysis/tagging: videó, top/left/right event railek és Pass type lépés. |
-| `assign-details.png` | `assign-details` | Az alsó EventForm Player lépése. |
-| `review-events.png` | `review-events` | Events panel: szűrők, mentett események és a Review indítógomb. |
-| `players.png` | `players` | Players panel: Add player űrlap, roster és Edit/Delete gombok. |
-| `session.png` | `session` | Session panel: Export session és Import session gombok. |
+| `load-video.png` | Recapture before public beta | Full landing: New analysis, Load analysis, EN/HU switcher, How to Use. Prefer no recovery card; capture recovery separately. |
+| `session.png` | Recapture before public beta | Active Analysis panel: Analysis, Autosave status, Export analysis. No import control. |
+| `tag-events.png` | Review for label consistency | Video and event rails with event-specific details. |
+| `assign-details.png` | Review for label consistency | Player selection and event details. |
+| `review-events.png` | Retain, verify visually | Events filters, saved events and Review launcher; this is not active Review. |
+| `players.png` | Retain, verify visually | Add player form, roster, Edit/Delete. |
 
-A negyedik kép a Review indítását mutatja, nem az aktív Broadcast Review módot.
-Az alt szöveg is ezt írja le. Ha később aktív Review screenshot váltja fel,
-a `HowToUsePanel.tsx` hozzá tartozó alt szövegét is igazítsuk hozzá.
+Recommended additional captures (not created or imported yet):
 
-Kizárólag a tényleges alkalmazásról készült képeket adjunk hozzá. A videó nem
-kerül az útmutatóba: csak a kiválasztott statikus screenshotok.
+- `recovery.png`: Latest autosaved analysis, saved time, video filename, Continue and Discard on the landing. Use a valid committed autosave; exclude private filenames.
+- `exit-analysis.png`: Exit analysis dialog with Export and exit, Exit without exporting and Cancel. A draft-warning variant is optional.
 
-A `screenshots.ts` importjai és manifestje:
+Capture the actual app manually with a local sample video and nonprivate analysis data. Do not generate mockups. Keep filenames/case consistent. Replace existing files only after review; update their EN/HU alt text at the same time. The old session image still depicts historical export/import controls, so its current alt text remains literal until replacement.
 
-```ts
-import loadVideo from "./load-video.png";
-import tagEvents from "./tag-events.png";
-import assignDetails from "./assign-details.png";
-import reviewEvents from "./review-events.png";
-import players from "./players.png";
-import session from "./session.png";
+Add new assets to the manifest and guide only once the files exist. The partial manifest deliberately supports missing-image slots. Never import a nonexistent recovery or Exit PNG.
 
-export type HowToUseScreenshotId = "load-video" | "tag-events" | "assign-details" | "review-events" | "players" | "session";
-
-export const howToUseScreenshots: Partial<Record<HowToUseScreenshotId, string>> = {
-  "load-video": loadVideo,
-  "tag-events": tagEvents,
-  "assign-details": assignDetails,
-  "review-events": reviewEvents,
-  players,
-  session,
-};
-```
-
-Csak már létező fájlt importáljunk; a manifest részlegesen is kitölthető. Később
-ugyanilyen néven lecserélhető bármelyik kép. Egy manifestből kihagyott lépésnél
-a panel szövegesen jelzi a hiányzó képet. A Vite a képeket a build részeként
-kezeli, a help panel pedig lazy loadinggal, torzítás nélkül, eredeti képaránnyal
-jeleníti meg őket.
-
-Vizuális ellenőrzéskor nézzük meg a desktop kétoszlopos és a mobil egymás alatti
-elrendezést, a modal belső görgetését és a screenshotok olvashatóságát.
-
-Mind a hat képet az `ExpandableScreenshot` jeleníti meg. A thumbnail gombbal
-nyitható, a nagy kép külön natív modális dialogban látható. A thumbnail helye és
-mérete változatlan; a preview ugyanazt a képfájlt és alt szöveget használja.
-
-A handler-tesztek nem helyettesítik az alábbi manuális böngészős ellenőrzést:
-
-- Egérrel, Enterrel és Space-szel is megnyitható mind a hat screenshot.
-- Az előnézetbe kerül a fókusz, a Tab/Shift+Tab nem lép ki az aktív modalból.
-- A Close gomb és az Escape csak a képelőnézetet zárja; a help nyitva marad,
-  és a fókusz ugyanarra a screenshot gombra tér vissza. Egy következő Escape
-  a helpet zárja, és a How to use launcher kapja vissza a fókuszt.
-- Desktopon és mobilon is arányos, viewporton belüli a kép; a szükséges görgetés
-  a preview belsejében működik, és a Close végig elérhető marad.
+Manual visual checks: desktop two-column help, narrow (~375px) stacked layout, HU long labels, internal dialog scrolling, readable screenshots without stretching. Expand each thumbnail with mouse, Enter and Space. Check native Tab/Shift+Tab containment, Close/Escape closing only the image preview, focus returning to the same thumbnail, then Escape closing help and returning focus to How to Use. Preview Close must remain reachable on mobile.

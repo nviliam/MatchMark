@@ -24,7 +24,7 @@ export default function ExitAnalysisDialog({ hasDraft, busy, exportError, needsR
   }, []);
   useEffect(() => { if (needsRiskAcceptance) cancelRef.current?.focus(); }, [needsRiskAcceptance]);
 
-  return <dialog ref={dialogRef} className="session-import-confirmation exit-analysis-dialog" aria-modal="true"
+  return <dialog ref={dialogRef} className="analysis-confirmation" aria-modal="true"
     aria-labelledby="exit-analysis-title" aria-describedby="exit-analysis-description"
     onKeyDown={event => event.stopPropagation()}
     onCancel={event => { event.preventDefault(); event.stopPropagation(); onCancel(); }}>
@@ -34,7 +34,7 @@ export default function ExitAnalysisDialog({ hasDraft, busy, exportError, needsR
     {(autosaveUnavailable || needsRiskAcceptance) && <p className="error-message" role="alert">{t("exit.unsaved")}</p>}
     {exportError && <p className="error-message" role="alert">{t("exit.exportError")}</p>}
     {busy && <p role="status">{t("exit.finishing")}</p>}
-    <div className="session-import-confirmation-actions">
+    <div className="analysis-confirmation-actions">
       <button type="button" disabled={busy} onClick={() => void onConfirm(true)}>{t("exit.export")}</button>
       <button type="button" disabled={busy} onClick={() => void onConfirm(false, needsRiskAcceptance)}>{t(needsRiskAcceptance ? "exit.anyway" : "exit.without")}</button>
       <button ref={cancelRef} type="button" autoFocus onClick={onCancel}>{t("common.cancel")}</button>

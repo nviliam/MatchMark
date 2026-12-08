@@ -137,6 +137,7 @@ export default function HowToUsePanel({ onClose }: Props) {
             <h3 id="how-to-use-session-title">{t("help.session.title")}</h3>
             <p>{t("help.session.export")}</p>
             <p>{t("help.session.import")}</p>
+            <p>{t("help.session.exit")}</p>
             <p>{t("help.session.reattach")}</p>
             <p>
               <strong>{t("help.session.noVideo")}</strong>{" "}{t("help.session.metadata")}</p>

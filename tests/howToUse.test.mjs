@@ -41,7 +41,7 @@ test("landing separates How to use from Select video and Import session, and res
   assert.deepEqual(children.map(n => n.type), ["label", Import]);
   const helpPlacement = nodes(tree, n => n.props?.className === "landing-help")[0];
   assert.equal(nodes(helpPlacement, n => n.type === Help).length, 1);
-  assert.equal(text(children[0]), "Select video");
+  assert.equal(text(children[0]), "New analysis");
   assert(children[0].props.className.includes("button-primary"));
   const input = nodes(tree, n => n.type === "input")[0];
   assert.equal(input.props.type, "file");
@@ -125,7 +125,7 @@ test("help contains seven ordered sections, exact Quick Seek pairs and platform 
   assert(text(tree).includes("MatchMark lets you tag, filter and review football events directly from a local video."));
   assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), [
     "1. Load a video", "2. Tag match events", "3. Assign players and details", "4. Review your events",
-    "5. Add or edit players", "6. Save and restore a session", "7. Keyboard shortcuts and Quick Seek",
+    "5. Add or edit players", "6. Save, load and recover an analysis", "7. Keyboard shortcuts and Quick Seek",
   ]);
   assert(text(tree).includes("Event shortcuts are displayed on the event buttons and can be customized in Shortcuts."));
   const rows = nodes(tree, n => n.props?.className === "how-to-use-shortcut-row");
@@ -147,22 +147,23 @@ test("session guide distinguishes local recovery from portable JSON backups and 
   const session = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-session-title")[0];
   assert(session); assert.equal(session.type, "section");
   const heading = nodes(session, n => n.props?.id === session.props["aria-labelledby"])[0];
-  assert.equal(heading.type, "h3"); assert.equal(text(heading), "6. Save and restore a session");
-  assert(text(session).includes("Session → Export session to save your current analysis as a local JSON file."));
+  assert.equal(heading.type, "h3"); assert.equal(text(heading), "6. Save, load and recover an analysis");
+  assert(text(session).includes("Analysis → Export analysis to save your current analysis as a local JSON file."));
   assert(text(session).includes("From the landing screen, choose Load analysis"));
   assert(text(session).includes("A matching video opens the analysis automatically."));
   assert(text(session).includes("select the original local video"));
-  assert(text(session).includes("The video itself is not stored in the session file."));
-  assert(text(session).includes("The session file contains analysis data and video metadata only."));
-  assert.equal(text(nodes(session, n => n.props?.["aria-label"] === "Session workflow")[0]),
-    "Analyze → Export session → Close the browser → Load analysis later → Select the original video → Analysis opens");
+  assert(text(session).includes("The video itself is not stored in the JSON file."));
+  assert(text(session).includes("The JSON file contains analysis data and video metadata only."));
+  assert.equal(text(nodes(session, n => n.props?.["aria-label"] === "Analysis workflow")[0]),
+    "New analysis → Video → Analysis · Load analysis → JSON → Original video → Analysis");
   const screenshot = nodes(session, n => n.type === "img")[0];
   assert.equal(screenshot.props.src, "/src/assets/how-to-use/session.png");
   assert.equal(screenshot.props.alt, "MatchMark Session panel with Export session and Import session buttons");
   assert.equal(nodes(session, n => n.props?.className === "how-to-use-screenshot").length, 1);
   const warning = nodes(session, n => n.props?.className === "how-to-use-session-warning")[0];
   assert(warning); assert.equal(warning.type, "p");
-  assert.equal(text(warning), "MatchMark automatically keeps a local recovery copy in this browser when autosave is available. Use Export session when you want a portable backup. The video itself is not stored and must be reattached after recovery. Exit offers a portable JSON backup and returns to the landing after confirmation. Cancel keeps unfinished events; confirmed Exit discards them. To continue, choose Latest autosaved analysis → Continue and select the original video.");
+  assert.equal(text(warning), "When available, autosave keeps analysis data and video metadata in this browser (IndexedDB). Recovery is available only in the same browser, profile and site; browser storage can be cleared. Use Export analysis for a portable JSON backup. On the start screen, choose Latest autosaved analysis → Continue, then select the original video. The video is never stored in recovery.");
+  assert(text(session).includes("When you exit an analysis, MatchMark can export a JSON backup before returning to the start screen. Choose Export and exit, Exit without exporting, or Cancel. Autosaved recovery is kept. Cancel keeps unfinished events; confirmed Exit discards them."));
   assert.equal(nodes(tree, n => n.props?.className === "how-to-use-session-warning").length, 1);
   assert(!text(tree).includes("does not save sessions automatically yet"));
   assert(!text(tree).includes("Settings"));

@@ -27,7 +27,7 @@ test("Events / Players / Shortcuts / Session menu opens exclusive named panels a
   const s = setup();
   const menu = s.h.render(s.components.EventButtons, s.buttons());
   const controls = nodes(menu, n => n.props?.className === "analysis-controls")[0];
-  assert.deepEqual(nodes(controls, n => n.type === "button").map(text), ["Events", "Players", "Shortcuts", "Session", "Exit"]);
+  assert.deepEqual(nodes(controls, n => n.type === "button").map(text), ["Events", "Players", "Shortcuts", "Analysis", "Exit"]);
   assert.equal(nodes(menu, n => n.type === "button" && text(n) === "Settings").length, 0);
   for (const [name, open, ref, id] of [
     ["ShortcutsPanel", "onOpenShortcuts", "shortcutsButtonRef", "shortcuts-panel"],
@@ -47,7 +47,7 @@ test("Events / Players / Shortcuts / Session menu opens exclusive named panels a
     assert(nodes(panel, n => n.props?.id === panel.props["aria-labelledby"])[0]);
     if (name === "ShortcutsPanel") {
       assert.equal(nodes(panel, n => n.type === s.components.SessionImport).length, 0);
-      assert(!text(panel).includes("Export session"));
+      assert(!text(panel).includes("Export analysis"));
     } else {
       assert(!text(panel).includes("Reset to defaults"));
       assert.equal(nodes(panel, n => n.type === s.components.SessionImport).length, 0);
@@ -94,7 +94,7 @@ test("active Session panel offers export and autosave without an import entry po
   assert.equal(nodes(panel, n => n.type === s.components.SessionImport).length, 0);
   assert.equal(s.component("SessionPanel").props.onImportSession, undefined);
   assert.equal(s.component("SessionImport"), undefined);
-  nodes(panel, n => n.type === "button" && text(n) === "Export session")[0].props.onClick(); s.update();
+  nodes(panel, n => n.type === "button" && text(n) === "Export analysis")[0].props.onClick(); s.update();
   assert.equal(s.exported.events.length, 1); assert.equal(s.exported.events[0].description, "Saved event");
   s.component("SessionPanel").props.onClose(); s.update(); await confirmExit(s.h, s.update);
   assert(s.component("SessionImport")); s.h.dispose(panelCtx); s.h.dispose(s.ctx);

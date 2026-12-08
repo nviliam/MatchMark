@@ -81,15 +81,6 @@
   box-shadow: var(--shadow);
 }
 
-.eyebrow {
-  color: var(--accent);
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  margin-bottom: var(--space-2);
-}
-
 .video-picker h2 {
   font-size: clamp(1.25rem, 2.4vw, 1.75rem);
   letter-spacing: -0.035em;
@@ -548,7 +539,7 @@ body:has(.app-analysis) {
 .app-header { flex-wrap: wrap; }
 .video-picker, .video-picker-copy, .video-picker-actions { min-width: 0; }
 .video-picker button, .video-picker .file-button,
-.session-panel button, .session-import-confirmation button {
+.session-panel button, .analysis-confirmation button {
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -561,7 +552,7 @@ body:has(.app-analysis) {
     grid-template-rows: auto minmax(0, 1fr) var(--bottom-rail-height);
   }
 }
-.session-import-confirmation {
+.analysis-confirmation {
   width: min(480px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
@@ -575,32 +566,32 @@ body:has(.app-analysis) {
   text-align: left;
   box-shadow: var(--shadow), 0 24px 80px rgb(0 0 0 / 40%);
 }
-.session-import-confirmation::backdrop {
+.analysis-confirmation::backdrop {
   background: rgb(2 8 13 / 65%);
   backdrop-filter: blur(3px);
 }
-.session-import-confirmation h3 {
+.analysis-confirmation h3 {
   margin: 0;
   font-size: 1.125rem;
   line-height: 1.4;
 }
-.session-import-confirmation p {
+.analysis-confirmation p {
   margin: var(--space-3) 0 var(--space-6);
   font-size: 0.9rem;
   line-height: 1.6;
 }
-.session-import-confirmation-actions {
+.analysis-confirmation-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
 }
-.session-import-confirmation-actions button {
+.analysis-confirmation-actions button {
   flex: 1 1 140px;
   min-width: 0;
   min-height: 44px;
 }
 @media (max-width: 600px) {
-  .session-import-confirmation {
+  .analysis-confirmation {
     padding: var(--space-4);
   }
 }

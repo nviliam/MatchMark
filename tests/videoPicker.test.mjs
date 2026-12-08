@@ -30,7 +30,7 @@ test("default picker preserves landing copy, help placement, file attributes and
   const actions = nodes(picker, node => node.props?.className === "video-picker-actions")[0];
   const choices = nodes(actions, node => node.type === "label" || node.type === s.Import);
   assert.equal(choices[0].type, "label");
-  assert.equal(text(choices[0]), "Select video");
+  assert.equal(text(choices[0]), "New analysis");
   assert.equal(choices[0].props.className, "file-button button-primary");
   assert.equal(choices[1].type, s.Import);
   const input = nodes(choices[0], node => node.type === "input")[0];
@@ -51,7 +51,7 @@ test("picker always renders full landing with help, Select video and Load analys
   assert(nodes(s.tree, n => n.props?.className === "video-picker panel")[0]);
   assert.equal(nodes(s.tree, n => n.type === s.Help).length, 1);
   assert.equal(nodes(s.tree, n => n.type === s.Import).length, 1);
-  assert.equal(nodes(s.tree, n => n.type === "input")[0].props["aria-label"], "Select video");
+  assert.equal(nodes(s.tree, n => n.type === "input")[0].props["aria-label"], "New analysis");
   assert(!text(s.tree).includes("Resume analysis")); assert(!text(s.tree).includes("Change video"));
 });
 

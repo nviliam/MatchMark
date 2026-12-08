@@ -58,13 +58,13 @@ export default function LandingRecoveryCard({ bootstrap, autosave, lastSaved, re
         {invalid ? t("recovery.discardLocal") : t("recovery.discardAction")}
       </button>
     </div>
-    {confirm && <dialog ref={dialogRef} className="session-import-confirmation" aria-modal="true"
+    {confirm && <dialog ref={dialogRef} className="analysis-confirmation" aria-modal="true"
       aria-labelledby="discard-recovery-title" aria-describedby="discard-recovery-description"
       onKeyDown={event => event.stopPropagation()}
       onCancel={event => { event.preventDefault(); event.stopPropagation(); if (!busy) close(); }}>
       <h3 id="discard-recovery-title">{t("recovery.discardTitle")}</h3>
       <p id="discard-recovery-description">{t("recovery.discardDescription")}</p>
-      <div className="session-import-confirmation-actions">
+      <div className="analysis-confirmation-actions">
         <button ref={keepRef} type="button" autoFocus disabled={busy} onClick={close}>{t("recovery.keepAction")}</button>
         <button type="button" disabled={busy || saving} onClick={async () => {
           returnToLanding.current = true;

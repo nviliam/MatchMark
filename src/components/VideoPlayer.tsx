@@ -480,7 +480,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
           events={lifecycle.candidate.session.events} onCancel={cancelPreparation}
           onAttach={(file, metadata, accepted) => finalizeRestoration(lifecycle.candidate!.token, file, metadata, accepted)} />
       </section>}
-      {lifecycle.candidate?.source === "new" && source.candidate && <div className="video-preparation">
+      {lifecycle.candidate?.source === "new" && source.candidate && <div>
         <p role="status">{t("lifecycle.preparing")}</p>
         <video key={source.candidate.url} ref={preparationRef} src={source.candidate.url} hidden preload="metadata"
           aria-label={t("reattach.preview")}

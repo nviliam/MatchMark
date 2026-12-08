@@ -28,18 +28,20 @@ After more than a decade working in football scouting and video analysis, I want
 
 All types require a player except Custom, which allows an unassigned note. Event fields and labels come from [central event definitions](src/config/eventDefinitions.ts).
 
-## Session Workflow
+## Analysis Workflow
 
-1. Choose a local video, tag events and manage the roster.
-2. Check **Session → Autosave** for local saving status. Use **Export session** for a portable manual backup.
-3. On the landing, choose **Continue** on **Latest autosaved analysis**, or **Load analysis** to select an exported JSON. Loading another analysis is available only on the landing; the active Session panel offers autosave status and export.
-4. Choose **Select video** and select the original local file. Matching video opens the analysis automatically.
-5. If the video may not match, choose **Choose another video** or explicitly accept it with **Use this video anyway**.
-6. **Exit** offers **Export and exit**, **Exit without exporting** and **Cancel**. Confirmed Exit waits for pending autosave, releases the video and returns to the full landing. Cancel preserves the workspace and unfinished event. When local saving is unreliable, exiting without JSON requires explicit **Exit anyway** acceptance.
+- **New analysis:** choose New analysis → local video → analysis opens.
+- **Load analysis:** choose Load analysis → JSON → original video → analysis opens automatically when the video matches. A mismatch offers Choose another video or Use this video anyway.
+- **Recovery:** Latest autosaved analysis → Continue → original video → analysis. The landing card shows the saved time and video filename. Discard requires confirmation.
+- **Exit:** Export and exit, Exit without exporting, or Cancel. Confirmed Exit settles pending autosave and returns directly to landing; Cancel keeps unfinished events. Confirmed Exit discards unfinished events and keeps local recovery. If local saving fails, leaving without JSON requires explicit Exit anyway acceptance.
 
-The JSON contains saved events, players, video metadata and ID allocators, **not the video itself**. Metadata comparison is a matching hint, not proof of file identity. Reattachment preserves the imported analysis data.
+The active **Analysis** panel contains **Autosave** status and **Export analysis**. Loading JSON is available only on the landing. JSON contains committed events, players, video metadata and ID allocators, never video bytes. Metadata comparison is a matching hint, not proof of identity.
 
-Recovery saves the same committed data, never drafts, unsaved edits or playback position. Exit never deletes recovery. Continue requires the original video again; there is no in-memory Resume or intermediate Change video screen. Recovery Continue and valid JSON selection stage data until video preparation and acceptance finish; neither immediately replaces the runtime analysis or local recovery. Closing the video picker keeps the selection step available; its Cancel button returns to landing. Landing Discard asks for confirmation before deleting the local copy. Invalid recovery pauses autosave until explicit discard. If autosave is unavailable, analysis and JSON export/import remain usable.
+Recovery is local to the same browser, profile and site. It contains committed analysis data and metadata, never the video, drafts, unsaved edits or playback position. Select the original video again to continue. Browser storage may be cleared or evicted; JSON is the portable backup.
+
+JSON selection and recovery Continue stage a candidate. Domain state and recovery remain unchanged until video preparation and final acceptance succeed. Native file-picker cancellation keeps the candidate retryable; the on-screen Cancel returns to landing. Invalid recovery pauses autosave until explicit discard. If storage is unavailable, analysis and JSON export/load remain usable.
+
+See the [screenshot recapture requirements](src/assets/how-to-use/README.md) before publishing updated onboarding images.
 
 ## Interface Language
 
@@ -130,8 +132,9 @@ Open the local URL printed by Vite and select your video. On PowerShell, use `np
 
 Planned directions from [development ideas](docs/IDEAS.md):
 
-- Manual browser verification of IndexedDB recovery and the startup dialog.
+- Full manual browser smoke test of landing, load, recovery, Exit and IndexedDB persistence.
 - Manual browser verification of EN/HU labels, keyboard access and narrow layouts.
+- Production Vercel verification, Nagykeró landing page and introductory/how-to article.
 - A library of saved analyses.
 - Event/player/outcome summaries and CSV export.
 - Review shortcuts and configurable lead-in time.

@@ -165,7 +165,7 @@ function workspace(store) {
   let failUrl = false, active = false, tree;
   const h = createHarness(undefined, { URL: { createObjectURL() { if (failUrl) throw Error("url"); return "blob:active"; }, revokeObjectURL() {} } });
   const ctx = h.context(true), names = ["VideoPlayer", "SessionImport", "VideoReattachment", "EventButtons", "EventForm", "EventsPanel",
-    "PlayersPanel", "SessionPanel", "LandingRecoveryCard", "SessionRecoveryPrompt", "SavedEventSummary", "DeleteEventConfirmation", "ReviewControls"];
+    "PlayersPanel", "SessionPanel", "LandingRecoveryCard", "SavedEventSummary", "DeleteEventConfirmation", "ReviewControls"];
   const components = Object.fromEntries(names.map(name => [name, h.load(`src/components/${name}.tsx`).default]));
   const update = () => tree = h.render(components.VideoPlayer, { isAnalysisActive: active, onAnalysisActiveChange: value => active = value,
     eventShortcuts: h.load("src/config/eventShortcuts.ts").DEFAULT_EVENT_SHORTCUTS, recoveryStore: store }, ctx);
@@ -182,7 +182,7 @@ function workspace(store) {
 
 test("workspace recovery uses the import/reattach path; accepted video updates metadata and historical IDs remain safe", async () => {
   const store = memoryStore(fixture()), s = workspace(store);
-  assert.equal(s.component("SessionRecoveryPrompt"), undefined); assert(s.component("SessionImport"));
+  assert.equal(nodes(s.tree, n => n.type === "dialog").length, 0); assert(s.component("SessionImport"));
   await s.settle(); s.component("LandingRecoveryCard").props.recover(); s.update(); await s.settle();
   assert(s.component("VideoReattachment")); assert.equal(nodes(s.tree, n => n.type === "video").length, 0);
   assert.deepEqual(store.record.session.events, fixture().session.events);
@@ -268,27 +268,8 @@ test("normal playback failure autosaves cleared history while retaining session 
   b.component("EventForm").props.onSave(undefined, { type: "custom", description: "Still works" }); b.update();
   b.component("EventButtons").props.onOpenSession(); b.update();
   const panel = b.h.render(b.components.SessionPanel, b.component("SessionPanel").props);
-  assert(text(panel).includes("Autosave unavailable")); assert(text(panel).includes("Use Export session to create a manual backup."));
+  assert(text(panel).includes("Autosave unavailable")); assert(text(panel).includes("Use Export analysis to create a manual backup."));
   let exported; b.h.load("src/utils/session.ts").downloadSession = value => exported = value;
   b.component("SessionPanel").props.onExportSession(); assert.equal(exported.events[0].description, "Still works");
   b.h.dispose(b.ctx);
-});
-
-test("recovery native dialog protects data on Escape and confirms discard with safe initial focus", () => {
-  const h = createHarness(), ctx = h.context(), Prompt = h.load("src/components/SessionRecoveryPrompt.tsx").default;
-  let recovered = 0, discarded = 0, focused = 0, tree;
-  const modal = { open: false, showModal() { this.open = true; }, close() { this.open = false; } };
-  ctx.refs[0] = { current: modal }; ctx.refs[1] = { current: { focus() { focused++; } } };
-  const update = () => tree = h.render(Prompt, { bootstrap: { state: "available", record: fixture() }, recover() { recovered++; }, discard() { discarded++; } }, ctx);
-  update(); assert(modal.open); assert.equal(focused, 1); assert.equal(tree.type, "dialog");
-  assert(nodes(tree, n => n.props?.id === tree.props["aria-labelledby"])[0]);
-  let prevented = false; tree.props.onCancel({ preventDefault() { prevented = true; }, stopPropagation() {} });
-  assert(prevented); assert.equal(discarded, 0); assert.equal(recovered, 0);
-  nodes(tree, n => n.type === "button" && text(n) === "Start fresh")[0].props.onClick(); update();
-  assert(text(tree).includes("This cannot be undone")); assert.equal(discarded, 0);
-  nodes(tree, n => n.type === "button" && text(n) === "Keep recovery")[0].props.onClick(); update();
-  assert(text(tree).includes("Previous session found"));
-  nodes(tree, n => n.type === "button" && text(n) === "Start fresh")[0].props.onClick(); update();
-  nodes(tree, n => n.type === "button" && text(n) === "Discard and start fresh")[0].props.onClick(); assert.equal(discarded, 1);
-  h.dispose(ctx); assert(!modal.open);
 });

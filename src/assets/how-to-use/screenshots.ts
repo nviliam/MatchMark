@@ -7,7 +7,8 @@ import session from "./session.png";
 
 export type HowToUseScreenshotId = "load-video" | "tag-events" | "assign-details" | "review-events" | "players" | "session";
 
-// Release asset names match the workflow steps and remain local to this build.
+// Existing local assets only. load-video/session need manual recapture; see README.md.
+// Do not add recovery/Exit imports until those PNGs exist.
 export const howToUseScreenshots: Partial<Record<HowToUseScreenshotId, string>> = {
   "load-video": loadVideo,
   "tag-events": tagEvents,

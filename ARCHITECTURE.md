@@ -69,7 +69,7 @@ The 15 types are Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chan
 | [App](src/App.tsx) | Analysis visibility and shortcut configuration; loads/persists shortcuts through validated localStorage helpers. |
 | [LanguageProvider](src/i18n/LanguageProvider.tsx) | UI language, translations, localStorage preference and HTML lang; independent of analysis persistence. |
 | [useMatchSession](src/hooks/useMatchSession.ts) | Players and saved events in state; allocator counters, creation timestamp and match metadata in refs. Exposes validated CRUD, imported-session application, resets and snapshot inputs. |
-| [useVideoSource](src/hooks/useVideoSource.ts) | Active/candidate files, URLs, metadata, readiness and expected imported video metadata. Owns allocation, detach, retry and resource cleanup. |
+| [useVideoSource](src/hooks/useVideoSource.ts) | Active/candidate files, URLs, metadata, readiness and accepted restoration metadata. Owns allocation, detach, retry and resource cleanup. |
 | [useSessionRecovery](src/hooks/useSessionRecovery.ts) | Background bootstrap, separate write permission, last successfully persisted/validated recovery, autosave status, ordered writes, awaitable latest-snapshot settling, teardown suspension and explicit discard. No domain or video resource ownership. |
 | [useAnalysisLifecycle](src/hooks/useAnalysisLifecycle.ts) | Runtime-only new/recovery/import candidate identity, cancellation, stale-callback guard and single-use finalization. No validation, video ownership or persistence. |
 | [useAnalysisShortcuts](src/hooks/useAnalysisShortcuts.ts) | Event-tagging and Quick Seek listener lifecycle with independent enablement rules and input/modifier guards. |
@@ -77,6 +77,14 @@ The 15 types are Pass, Shot, Cross, Dribble, Ball Control, Ball Loss, Goal, Chan
 | Child components | Local form fields, shortcut capture, JSON read/error state and candidate-probe presentation state. |
 
 `useMatchSession` accepts already validated imported sessions; it does not read files or validate arbitrary JSON. `VideoPicker` forwards callbacks and displays workflow data without owning session or video lifecycle logic.
+
+## Analysis Lifecycle
+
+Landing offers three entry actions: New analysis, Load analysis, and Continue on Latest autosaved analysis. Load is never available inside an active analysis.
+
+`candidate → preparation → validation → final commit` is the transition contract. Staging, probing, validation failure and cancellation do not partially change domain state, the persisted recovery copy or autosave permission. Final commit follows successful active URL allocation. Autosave replaces the previous record only after its ordered transaction succeeds; runtime commit and durable persistence are separate boundaries.
+
+The coordinator's candidate, stage, cancel, isCurrent and commit API all have runtime consumers. Candidate sources, generation tokens and the finalizing reentrancy guard are required for cancellation, stale callbacks and single-use commit. VideoPlayer retains ownership of coordination, Exit attempt guards, focus transitions and source teardown; no additional hook split is needed.
 
 ## Video Lifecycle
 
@@ -153,7 +161,7 @@ UI availability and autosave permission are independent. `useSessionRecovery.com
 
 Recovery Continue stages the already validated session in `useAnalysisLifecycle` without calling `applyImportedSession`, resetting current data or writing storage. Recovery and import use the same `VideoReattachment` and `finalizeRestoration` path. Accepted metadata is checked again at the coordinator boundary; mismatch requires explicit acceptance, while unknown metadata alone is not a warning. A match commits automatically without an additional Continue. After active URL allocation succeeds, one guarded callback applies the complete domain session and video metadata, opens analysis and grants write permission. Tokens are invalidated on replacement, cancellation and unmount; synchronous finalization guards prevent replay/reentrancy from applying twice. Explicit Cancel leaves the original record available and releases temporary resources; native picker cancellation keeps the candidate retryable. Source/token/preparation state never enters JSON or IndexedDB.
 
-Phase B wires the staged `import` source into the common finalization contract. Phase C replaces in-memory Resume and the compact Change video landing with a confirmed Exit directly to full landing. New-analysis reset/roster policy remains unchanged. `SessionRecoveryPrompt.tsx` is no longer rendered and remains for Phase D cleanup; its shared discard-dialog styles are still used.
+All three candidate sources are active: `new` prepares a new local video; `import` stages validated JSON; `recovery` stages a validated local record. The obsolete startup recovery component and its private translations/tests have been removed. Discard and Exit retain shared `analysis-confirmation` dialog styling. New-analysis reset/roster policy is unchanged.
 
 `VideoPlayer` memoizes a canonical `MatchMarkSession` from committed events/players, allocator values, creation/match metadata and scalar video metadata. The source hook keeps `sessionVideo` separate from disposable resources, retaining metadata when normal playback failure clears event history. Only accepted reattachment changes it; candidate probes cannot write recovery.
 
@@ -183,7 +191,7 @@ Missing storage, write/load failure or protected invalid recovery require a warn
 
 Immediately before teardown, `recovery.suspend()` blocks subsequent writes until another lifecycle commit. The lifecycle coordinator cancels its candidate/token, the source hook discards probes and detaches the active video, and its normal owned-URL effect releases resources once. Active URL identity rejects late readiness/error callbacks after detach or replacement. Pending create/edit/delete state, Review, overlay, filters, errors and saved-event feedback clear. Committed domain data and canonical video metadata stay in memory, preventing an empty/video-less teardown snapshot; they have no Resume UI. New analysis still retains roster/player allocator while resetting events/event allocator only at final commit.
 
-The full landing receives focus and shows How to Use, Select video, Load analysis and any successfully saved recovery card. There is no resumeTime, Resume handler/ref/focus effect, compact picker state or Change video intermediate action. Continuing uses recovery → Select video → common finalization, restoring only committed content. Cancel returns focus to Exit and preserves the previous workflow. Event/Quick Seek/global Escape handling and shortcut reassignment are suspended while the modal is open; the background workspace is inert.
+The full landing receives focus and shows How to Use, New analysis, Load analysis and any successfully saved recovery card. There is no runtime Resume or intermediate video-change view. Continuing uses recovery → Select video → common finalization, restoring only committed content. Cancel returns focus to Exit and preserves the previous workflow. Event/Quick Seek/global Escape handling and shortcut reassignment are suspended while the modal is open; the background workspace is inert.
 
 ## Import Validation Boundary
 

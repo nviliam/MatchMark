@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import { en } from "../src/i18n/en.ts";
 import { hu } from "../src/i18n/hu.ts";
@@ -15,6 +16,25 @@ function setLanguage(h, language) {
   h.provide(h.load("src/i18n/context.ts").TranslationContext,
     { language, t: h.load("src/i18n/translations.ts").createTranslator(language), setLanguage: () => {} });
 }
+
+test("literal translation calls resolve and retained lifecycle keys have runtime consumers", () => {
+  const files = fs.readdirSync(new URL("../src/", import.meta.url), { recursive: true })
+    .filter(p => /\.tsx?$/.test(p) && !/i18n[\\/](en|hu)\.ts$/.test(p));
+  const source = files.map(p => fs.readFileSync(new URL(`../src/${p.replaceAll("\\", "/")}`, import.meta.url), "utf8")).join("\n");
+  for (const [, key] of source.matchAll(/\bt\("([^"]+)"/g)) assert(Object.hasOwn(en, key), `Missing translation: ${key}`);
+  for (const key of Object.keys(en).filter(k => /^(recovery|import|reattach|lifecycle|restore|exit|session|landing)\./.test(k))) {
+    assert(source.includes(`"${key}"`), `Unused lifecycle key: ${key}`);
+  }
+});
+
+for (const language of ["en", "hu"]) test(`help explains landing entry, portable backup, same-browser recovery and Exit in ${language}`, () => {
+  const h = createHarness(); setLanguage(h, language);
+  const t = createTranslator(language);
+  const tree = h.render(h.load("src/components/HowToUsePanel.tsx").default, { onClose() {} });
+  const copy = text(tree);
+  for (const key of ["help.load.description", "help.session.import", "help.session.reattach", "help.session.autosave", "help.session.backup", "help.session.videoRecovery", "help.session.exit"]) assert(copy.includes(t(key)), key);
+  for (const obsolete of ["Resume analysis", "Change video", "Start fresh", "Previous session found", "Continue analysis", "Munkamenet"]) assert(!copy.includes(obsolete));
+});
 
 test("translation contract covers both languages, interpolation and every domain type/option without translating IDs", async () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(hu).sort());
@@ -114,7 +134,7 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   assert.equal(nodes(controls, node => node.type === components.LanguageSwitcher).length, 0);
   assert(nodes(controls, node => node.props?.className === "event-action-label").some(node => text(node) === (language === "hu" ? "Passz" : "Pass")));
   assert(button(controls, language === "hu" ? "Játékosok" : "Players"));
-  assert(button(controls, language === "hu" ? "Elemzés" : "Session"));
+  assert(button(controls, language === "hu" ? "Elemzés" : "Analysis"));
   component("EventButtons").props.onSelect("custom"); update();
   component("EventForm").props.onSave(undefined, { type: "custom", description: "Unchanged user text" }); update();
   component("EventButtons").props.onOpenEvents(); update();
@@ -181,13 +201,13 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   tree = h.render(Import, {}, ctx); assert(text(tree).includes("Az elemzés nem tölthető be."));
   setLanguage(h, "en"); tree = h.render(Import, {}, ctx); assert(text(tree).includes("This analysis could not be loaded.")); h.dispose(ctx);
   setLanguage(h, "hu");
-  const Prompt = h.load("src/components/SessionRecoveryPrompt.tsx").default;
-  const promptCtx = h.context(), promptProps = { bootstrap: { state: "invalid" } };
-  let prompt = h.render(Prompt, promptProps, promptCtx);
-  assert(text(prompt).includes("A mentett elemzés nem állítható vissza.")); assert(button(prompt, "Visszaállítási másolat törlése"));
-  button(prompt, "Visszaállítási másolat törlése").props.onClick(); prompt = h.render(Prompt, promptProps, promptCtx);
-  assert(text(prompt).includes("Törlöd a mentett elemzés visszaállítási másolatát, és új elemzést indítasz?"));
-  assert(button(prompt, "Törlés és új elemzés")); h.dispose(promptCtx);
+  const Card = h.load("src/components/LandingRecoveryCard.tsx").default;
+  const cardCtx = h.context(), cardProps = { bootstrap: { state: "invalid" }, autosave: { state: "paused" }, lastSaved: null };
+  let card = h.render(Card, cardProps, cardCtx);
+  assert(text(card).includes("Egy korábban mentett elemzés nem állítható vissza."));
+  button(card, "Helyi mentés törlése").props.onClick(); card = h.render(Card, cardProps, cardCtx);
+  assert(button(card, "Elvetés")); assert(button(card, "Megtartás"));
+  assert.equal(nodes(card, n => n.type === "dialog").length, 1); h.dispose(cardCtx);
   const Reattach = h.load("src/components/VideoReattachment.tsx").default;
   const reattach = h.render(Reattach, { expected: { fileName: "match.mp4", fileSize: 1, duration: 1 }, events: [] });
   assert(button(reattach, "Videó kiválasztása")); assert.equal(nodes(reattach, n => n.type === "input")[0].props["aria-label"], "Eredeti videó kiválasztása");

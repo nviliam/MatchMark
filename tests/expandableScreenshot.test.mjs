@@ -77,7 +77,7 @@ test("all six help screenshots use ExpandableScreenshot with unique IDs, current
   const tree = h.render(Help, { onClose() {} }, ctx);
   const screenshots = nodes(tree, n => n.type === Screenshot);
   assert.deepEqual(screenshots.map(n => n.props.id), ["load-video", "tag-events", "assign-details", "review-events", "players", "session"]);
-  assert.deepEqual(screenshots.map(n => n.props.title), ["Load a video", "Tag match events", "Assign players and details", "Review your events", "Add or edit players", "Save and restore a session"]);
+  assert.deepEqual(screenshots.map(n => n.props.title), ["Load a video", "Tag match events", "Assign players and details", "Review your events", "Add or edit players", "Save, load and recover an analysis"]);
   const { howToUseScreenshots } = h.load("src/assets/how-to-use/screenshots.ts");
   for (const screenshot of screenshots) {
     assert.equal(screenshot.props.src, howToUseScreenshots[screenshot.props.id]);
