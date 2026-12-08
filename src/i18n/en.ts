@@ -61,7 +61,8 @@ export const en = {
   "workflow.optionalPlayer": "Player (optional)",
   "workflow.review": "Review event",
   "workflow.noPlayer": "No player",
-  "workflow.noPlayers": "No players available. Cancel this event and add a player in Players.",
+  "workflow.noPlayers":
+    "No players available. Cancel this event and add a player in Players.",
   "workflow.saveHint": "Save (Ctrl+Enter / Cmd+Enter)",
   "workflow.required": " · Required",
   "validation.required": "{field} is required.",
@@ -97,15 +98,20 @@ export const en = {
   "players.deleteTitle": "Delete {player}?",
   "players.editLabel": "Edit {player}",
   "players.deleteLabel": "Delete {player}",
-  "players.noReferences": "No saved events reference this player. Saved events will be kept.",
-  "players.referenceOne": "{count} saved event references this player. Those events will be kept, but the player will appear as \"Unknown player\".",
-  "players.referenceOther": "{count} saved events reference this player. Those events will be kept, but the player will appear as \"Unknown player\".",
+  "players.noReferences":
+    "No saved events reference this player. Saved events will be kept.",
+  "players.referenceOne":
+    '{count} saved event references this player. Those events will be kept, but the player will appear as "Unknown player".',
+  "players.referenceOther":
+    '{count} saved events reference this player. Those events will be kept, but the player will appear as "Unknown player".',
   "players.nameRequired": "Name is required.",
   "players.nameLength": "Name must be {max} characters or fewer.",
-  "players.numberInvalid": "Shirt number must be a whole number from 0 to 99, or left blank.",
+  "players.numberInvalid":
+    "Shirt number must be a whole number from 0 to 99, or left blank.",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.close": "Close keyboard shortcuts",
-  "shortcuts.instructions": "Select a shortcut, then press a key. Esc cancels key capture.",
+  "shortcuts.instructions":
+    "Select a shortcut, then press a key. Esc cancels key capture.",
   "shortcuts.group": "Event shortcuts",
   "shortcuts.change": "Change {event} shortcut",
   "shortcuts.press": "Press a key…",
@@ -118,7 +124,8 @@ export const en = {
   "shortcuts.single": "Choose a single letter, number or symbol.",
   "shortcuts.assigned": "{key} is already assigned to {event}.",
   "session.close": "Close analysis",
-  "session.hint": "Export your analysis to a local JSON file for a portable backup.",
+  "session.hint":
+    "Export your analysis to a local JSON file for a portable backup.",
   "session.autosave": "Autosave",
   "session.checking": "Checking...",
   "session.saving": "Saving...",
@@ -128,7 +135,8 @@ export const en = {
   "session.backupHint": "Use Export analysis to create a manual backup.",
   "session.export": "Export analysis",
   "session.import": "Load analysis",
-  "session.exportError": "Analysis export failed. Please try again. Your current work is unchanged.",
+  "session.exportError":
+    "Analysis export failed. Please try again. Your current work is unchanged.",
   "import.input": "Load analysis JSON",
   "import.reading": "Loading analysis…",
   "recovery.checking": "Checking for saved analysis...",
@@ -137,16 +145,23 @@ export const en = {
   "video.group": "Video player",
   "video.selected": "Selected video",
   "video.unsupported": "Your browser does not support video playback.",
-  "video.formatError": "Please select an MP4 or WebM video. Recommended format: MP4 (H.264).",
-  "video.openError": "This video could not be opened. Your current analysis has been kept. Please try again.",
-  "video.attachError": "This video could not be attached. Your loaded analysis has been kept. Please try again.",
-  "video.probeError": "This video could not be opened. Please choose it again. Your analysis has been kept.",
-  "video.playRestoredError": "This video could not be played. Your analysis has been kept. Please reattach a supported video.",
-  "video.codecError": "This video format or codec is not supported by your browser. For best compatibility, use an MP4 video encoded with H.264.",
-  "landing.choose": "Choose a local video file to start tagging.",
+  "video.formatError":
+    "Please select an MP4 or WebM video. Recommended format: MP4 (H.264).",
+  "video.openError":
+    "This video could not be opened. Your current analysis has been kept. Please try again.",
+  "video.attachError":
+    "This video could not be attached. Your loaded analysis has been kept. Please try again.",
+  "video.probeError":
+    "This video could not be opened. Please choose it again. Your analysis has been kept.",
+  "video.playRestoredError":
+    "This video could not be played. Your analysis has been kept. Please reattach a supported video.",
+  "video.codecError":
+    "This video format or codec is not supported by your browser. For best compatibility, use an MP4 video encoded with H.264.",
+  "landing.choose": "Choose a video to analyse",
   "landing.format": "Recommended format: MP4 (H.264)",
   "landing.select": "New analysis",
-  "landing.privacy": "Your video stays on your device. It is never uploaded to the cloud.",
+  "landing.privacy":
+    "Your video stays on your device. It is never uploaded to the cloud.",
   "reattach.input": "Select original video",
   "reattach.action": "Select video",
   "reattach.preview": "Video metadata preview",
@@ -154,46 +169,68 @@ export const en = {
   "reattach.mismatch": "This video may not match the saved analysis.",
   "reattach.another": "Choose another video",
   "reattach.anyway": "Use this video anyway",
-  "reattach.error": "Video metadata could not be read. Please choose another video. Your analysis has been kept.",
+  "reattach.error":
+    "Video metadata could not be read. Please choose another video. Your analysis has been kept.",
   "help.open": "How to use",
   "help.title": "How to use MatchMark",
-  "help.intro": "MatchMark lets you tag, filter and review football events directly from a local video.",
+  "help.intro":
+    "MatchMark lets you tag, filter and review football events directly from a local video.",
   "help.region": "Usage guide",
   "help.load.title": "1. Load a video",
-  "help.load.description": "Choose New analysis and select a local match video. The analysis opens when the video is ready. For reliable playback, use MP4 (H.264). Your video stays on your device and is never uploaded.",
+  "help.load.description":
+    "Click New analysis or, if you want to continue a previously saved analysis, Load analysis, then choose a match video from your device. Once the video has loaded, you can start analysing straight away. MP4 (H.264) is recommended for reliable playback. Your video stays on your device at all times and is never uploaded to a server.",
   "help.load.alt": "MatchMark start screen with the Select video button",
   "help.tag.title": "2. Tag match events",
-  "help.tag.description": "Press an event button or its keyboard shortcut to capture the current video timestamp. Complete the details, then choose Save to keep the event.",
-  "help.tag.alt": "MatchMark tagging workspace with the video and top, left and right event rails",
+  "help.tag.description":
+    "Press an event button or its keyboard shortcut to capture the current video timestamp. Complete the details, then choose Save to keep the event.",
+  "help.tag.alt":
+    "MatchMark tagging workspace with the video and top, left and right event rails",
   "help.details.title": "3. Assign players and details",
-  "help.details.description": "Select a player and complete the event-specific options. Custom events need a description and can have no player. At the final step, choose Save or press Ctrl+Enter (Windows/Linux) or Cmd+Enter (macOS).",
-  "help.details.alt": "MatchMark event form with player selection and event-specific details",
+  "help.details.description":
+    "Select a player and complete the event-specific options. Custom events need a description and can have no player. At the final step, choose Save or press Ctrl+Enter (Windows/Linux) or Cmd+Enter (macOS).",
+  "help.details.alt":
+    "MatchMark event form with player selection and event-specific details",
   "help.review.title": "4. Review your events",
-  "help.review.description": "Open Events to filter by event type and player. Start Review and use Previous / Next to move through the filtered events. Click an event in Events to jump to its timestamp.",
-  "help.review.alt": "MatchMark Events panel with event and player filters and the Review events button",
+  "help.review.description":
+    "Open Events to filter by event type and player. Start Review and use Previous / Next to move through the filtered events. Click an event in Events to jump to its timestamp.",
+  "help.review.alt":
+    "MatchMark Events panel with event and player filters and the Review events button",
   "help.players.title": "5. Add or edit players",
-  "help.players.description": "Open the Players panel to add, edit or remove players from the current roster. Players can then be assigned to tagged events during the analysis.",
-  "help.players.alt": "MatchMark Players panel with the Add player form and roster Edit and Delete buttons",
+  "help.players.description":
+    "Open the Players panel to add, edit or remove players from the current roster. Players can then be assigned to tagged events during the analysis.",
+  "help.players.alt":
+    "MatchMark Players panel with the Add player form and roster Edit and Delete buttons",
   "help.session.title": "6. Save, load and recover an analysis",
-  "help.session.export": "Use Analysis → Export analysis to save your current analysis as a local JSON file.",
-  "help.session.import": "From the landing screen, choose Load analysis, select your JSON file, then select the original video. A matching video opens the analysis automatically.",
-  "help.session.reattach": "After loading a JSON or continuing an autosaved analysis, select the original local video. If it does not match, choose Choose another video or Use this video anyway.",
+  "help.session.export":
+    "Use Analysis → Export analysis to save your current analysis as a local JSON file.",
+  "help.session.import":
+    "From the landing screen, choose Load analysis, select your JSON file, then select the original video. A matching video opens the analysis automatically.",
+  "help.session.reattach":
+    "After loading a JSON or continuing an autosaved analysis, select the original local video. If it does not match, choose Choose another video or Use this video anyway.",
   "help.session.noVideo": "The video itself is not stored in the JSON file.",
-  "help.session.metadata": "The JSON file contains analysis data and video metadata only.",
+  "help.session.metadata":
+    "The JSON file contains analysis data and video metadata only.",
   "help.session.workflowLabel": "Analysis workflow",
-  "help.session.workflow": "New analysis → Video → Analysis · Load analysis → JSON → Original video → Analysis",
-  "help.session.autosave": "When available, autosave keeps analysis data and video metadata in this browser (IndexedDB). Recovery is available only in the same browser, profile and site; browser storage can be cleared.",
+  "help.session.workflow":
+    "New analysis → Video → Analysis · Load analysis → JSON → Original video → Analysis",
+  "help.session.autosave":
+    "When available, autosave keeps analysis data and video metadata in this browser (IndexedDB). Recovery is available only in the same browser, profile and site; browser storage can be cleared.",
   "help.session.backup": "Use Export analysis for a portable JSON backup.",
-  "help.session.videoRecovery": "On the start screen, choose Latest autosaved analysis → Continue, then select the original video. The video is never stored in recovery.",
-  "help.session.alt": "MatchMark Session panel with Export session and Import session buttons",
+  "help.session.videoRecovery":
+    "On the start screen, choose Latest autosaved analysis → Continue, then select the original video. The video is never stored in recovery.",
+  "help.session.alt":
+    "MatchMark Session panel with Export session and Import session buttons",
   "help.session.imageTitle": "Save, load and recover an analysis",
   "help.shortcuts.title": "7. Keyboard shortcuts and Quick Seek",
-  "help.shortcuts.intro": "Use keyboard shortcuts to reduce mouse movement and keep your focus on the video.",
-  "help.shortcuts.events": "Event shortcuts are displayed on the event buttons and can be customized in Shortcuts.",
+  "help.shortcuts.intro":
+    "Use keyboard shortcuts to reduce mouse movement and keep your focus on the video.",
+  "help.shortcuts.events":
+    "Event shortcuts are displayed on the event buttons and can be customized in Shortcuts.",
   "help.forward": "Forward {seconds} s",
   "help.rewind": "Rewind {seconds} s",
   "help.saveCurrent": "Save current event",
-  "help.saveAvailable": "Available after completing the event details, when Save is enabled.",
+  "help.saveAvailable":
+    "Available after completing the event details, when Save is enabled.",
   "screenshot.open": "Open larger image: {title}",
   "screenshot.larger": "Larger image: {title}",
   "screenshot.close": "Close image preview",
@@ -206,7 +243,8 @@ export const en = {
   "recovery.keepAction": "Keep",
   "recovery.discardLocal": "Discard local recovery",
   "recovery.discardTitle": "Discard local recovery?",
-  "recovery.discardDescription": "This will remove the automatically saved copy of this analysis.",
+  "recovery.discardDescription":
+    "This will remove the automatically saved copy of this analysis.",
   "recovery.invalidLanding": "A saved analysis could not be restored.",
   "lifecycle.preparing": "Preparing video…",
   "lifecycle.cancelVideo": "Cancel video selection",
@@ -214,15 +252,18 @@ export const en = {
   "import.chooseAnother": "Choose another file",
   "restore.selectVideo": "Select the original video file for this analysis.",
   "exit.title": "Exit analysis",
-  "exit.question": "Would you like to export your analysis as a portable JSON backup before leaving?",
+  "exit.question":
+    "Would you like to export your analysis as a portable JSON backup before leaving?",
   "exit.export": "Export and exit",
   "exit.without": "Exit without exporting",
   "exit.draft": "An unfinished event will be discarded when you exit.",
   "exit.exportError": "The analysis could not be exported. Please try again.",
-  "exit.unsaved": "Your latest changes are not saved locally. Exiting without a JSON backup may lose this analysis.",
+  "exit.unsaved":
+    "Your latest changes are not saved locally. Exiting without a JSON backup may lose this analysis.",
   "exit.anyway": "Exit anyway",
   "exit.finishing": "Finishing local save…",
-  "help.session.exit": "When you exit an analysis, MatchMark can export a JSON backup before returning to the start screen. Choose Export and exit, Exit without exporting, or Cancel. Autosaved recovery is kept. Cancel keeps unfinished events; confirmed Exit discards them.",
+  "help.session.exit":
+    "When you exit an analysis, MatchMark can export a JSON backup before returning to the start screen. Choose Export and exit, Exit without exporting, or Cancel. Autosaved recovery is kept. Cancel keeps unfinished events; confirmed Exit discards them.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

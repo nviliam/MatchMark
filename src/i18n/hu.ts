@@ -127,14 +127,16 @@ export const hu = {
   "shortcuts.single": "Egyetlen betűt, számot vagy szimbólumot válassz.",
   "shortcuts.assigned": "A(z) {key} már ehhez tartozik: {event}.",
   "session.close": "Elemzés bezárása",
-  "session.hint": "Mentsd az elemzést helyi JSON-fájlba, hogy hordozható biztonsági másolatod legyen.",
+  "session.hint":
+    "Mentsd az elemzést helyi JSON-fájlba, hogy hordozható biztonsági másolatod legyen.",
   "session.autosave": "Automatikus mentés",
   "session.checking": "Ellenőrzés...",
   "session.saving": "Mentés...",
   "session.savedAt": "Helyben elmentve: {time}",
   "session.unavailable": "Az automatikus mentés nem érhető el",
   "session.ready": "Készen áll a helyi visszaállításra",
-  "session.backupHint": "Készíts kézi biztonsági másolatot az Elemzés mentése gombbal.",
+  "session.backupHint":
+    "Készíts kézi biztonsági másolatot az Elemzés mentése gombbal.",
   "session.export": "Elemzés mentése",
   "session.import": "Elemzés betöltése",
   "session.exportError":
@@ -168,18 +170,20 @@ export const hu = {
   "reattach.action": "Videó kiválasztása",
   "reattach.preview": "Videómetaadatok előnézete",
   "reattach.reading": "Videó ellenőrzése…",
-  "reattach.mismatch": "Lehet, hogy ez a videó nem a mentett elemzéshez tartozik.",
+  "reattach.mismatch":
+    "Lehet, hogy ez a videó nem a mentett elemzéshez tartozik.",
   "reattach.another": "Másik videó választása",
   "reattach.anyway": "Mégis ezt a videót használom",
   "reattach.error":
     "A videó metaadatai nem olvashatók. Válassz másik videót. Az elemzés megmaradt.",
-  "help.open": "Használati útmutató",
+  "help.open": "Így használd",
   "help.title": "A MatchMark használata",
   "help.intro":
-    "A MatchMarkkal közvetlenül egy helyi videón rögzítheted, szűrheted és nézheted vissza a futballeseményeket.",
-  "help.region": "Használati útmutató",
+    "Közvetlenül a gépeden rögzítheted, szűrheted és nézheted vissza a mérkőzés fontos eseményeit. ",
+  "help.region": "Így használd",
   "help.load.title": "1. Videó betöltése",
-  "help.load.description": "Válaszd az Új elemzés gombot, majd egy helyi meccsvideót. Amint a videó készen áll, megnyílik az elemzés. A megbízható lejátszáshoz MP4 (H.264) ajánlott. A videó az eszközödön marad, nem töltődik fel.",
+  "help.load.description":
+    "Kattints az Új elemzés vagy (korábban mentett elemzés esetén) az Elemzés betöltése gombra, majd válassz egy meccsvideót az eszközödről. Amint a videó betöltődött, kezdheted is az elemzést. A megbízható lejátszáshoz MP4 (H.264) formátum ajánlott. A videó végig az eszközödön marad, nem töltődik fel szerverre.",
   "help.load.alt": "A MatchMark kezdőképernyője a videókiválasztó gombbal",
   "help.tag.title": "2. Meccsesemények rögzítése",
   "help.tag.description":
@@ -202,19 +206,27 @@ export const hu = {
   "help.players.alt":
     "A MatchMark Játékosok panelje az új játékos űrlapjával és a keret szerkesztő- és törlőgombjaival",
   "help.session.title": "6. Elemzés mentése és visszaállítása",
-  "help.session.export": "Az Elemzés panelen az Elemzés mentése gombbal helyi JSON-fájlba mentheted az elemzésedet.",
-  "help.session.import": "A kezdőképernyőn válaszd az Elemzés betöltése gombot, válaszd ki a JSON-fájlt, majd az eredeti videót. Egyező videónál az elemzés automatikusan megnyílik.",
-  "help.session.reattach": "JSON betöltése vagy automatikus mentés folytatása után válaszd ki az eredeti helyi videót. Eltérés esetén válaszd a Másik videó választása vagy a Mégis ezt a videót használom gombot.",
+  "help.session.export":
+    "Az Elemzés panelen az Elemzés mentése gombbal helyi JSON-fájlba mentheted az elemzésedet.",
+  "help.session.import":
+    "A kezdőképernyőn válaszd az Elemzés betöltése gombot, válaszd ki a JSON-fájlt, majd az eredeti videót. Egyező videónál az elemzés automatikusan megnyílik.",
+  "help.session.reattach":
+    "JSON betöltése vagy automatikus mentés folytatása után válaszd ki az eredeti helyi videót. Eltérés esetén válaszd a Másik videó választása vagy a Mégis ezt a videót használom gombot.",
   "help.session.noVideo":
     "Az elemzés mentett fájlja nem tartalmazza magát a videót.",
   "help.session.metadata":
     "A mentett fájl csak az elemzés adatait és a videó metaadatait tartalmazza.",
   "help.session.workflowLabel": "Az elemzés lépései",
-  "help.session.workflow": "Elemzés → Elemzés mentése → Böngésző bezárása → Későbbi betöltés → Eredeti videó kiválasztása → Elemzés megnyílik",
-  "help.session.autosave": "Ha elérhető, az automatikus mentés az elemzés adatait és a videó metaadatait helyben, a böngészőben tárolja (IndexedDB). A visszaállítás ugyanabban a böngészőben, profilban és webhelyen érhető el; a böngésző tárhelye törlődhet.",
-  "help.session.backup": "Hordozható biztonsági másolathoz használd az Elemzés mentése gombot.",
-  "help.session.videoRecovery": "A kezdőképernyőn válaszd a Legutóbb automatikusan mentett elemzés → Folytatás lehetőséget, majd az eredeti videót. A visszaállítási másolat nem tárolja a videót.",
-  "help.session.alt": "A MatchMark Elemzés panelje az exportáló- és importálógombokkal",
+  "help.session.workflow":
+    "Elemzés → Elemzés mentése → Böngésző bezárása → Későbbi betöltés → Eredeti videó kiválasztása → Elemzés megnyílik",
+  "help.session.autosave":
+    "Ha elérhető, az automatikus mentés az elemzés adatait és a videó metaadatait helyben, a böngészőben tárolja (IndexedDB). A visszaállítás ugyanabban a böngészőben, profilban és webhelyen érhető el; a böngésző tárhelye törlődhet.",
+  "help.session.backup":
+    "Hordozható biztonsági másolathoz használd az Elemzés mentése gombot.",
+  "help.session.videoRecovery":
+    "A kezdőképernyőn válaszd a Legutóbb automatikusan mentett elemzés → Folytatás lehetőséget, majd az eredeti videót. A visszaállítási másolat nem tárolja a videót.",
+  "help.session.alt":
+    "A MatchMark Elemzés panelje az exportáló- és importálógombokkal",
   "help.session.imageTitle": "Elemzés mentése és visszaállítása",
   "help.shortcuts.title": "7. Billentyűparancsok és gyors léptetés",
   "help.shortcuts.intro":
@@ -230,7 +242,8 @@ export const hu = {
   "screenshot.larger": "Nagyított kép: {title}",
   "screenshot.close": "Képelőnézet bezárása",
   "screenshot.missing": "A képernyőkép később kerül ide.",
-  "session.paused": "Az automatikus mentés szünetel, amíg nem rendezed a korábbi helyi mentést.",
+  "session.paused":
+    "Az automatikus mentés szünetel, amíg nem rendezed a korábbi helyi mentést.",
   "recovery.latest": "Legutóbb automatikusan mentett elemzés",
   "recovery.video": "Videó: {fileName}",
   "recovery.continue": "Folytatás",
@@ -238,21 +251,26 @@ export const hu = {
   "recovery.keepAction": "Megtartás",
   "recovery.discardLocal": "Helyi mentés törlése",
   "recovery.discardTitle": "Elveted a helyi mentést?",
-  "recovery.discardDescription": "Ezzel törlöd az elemzés automatikusan mentett helyi példányát.",
-  "recovery.invalidLanding": "Egy korábban mentett elemzés nem állítható vissza.",
+  "recovery.discardDescription":
+    "Ezzel törlöd az elemzés automatikusan mentett helyi példányát.",
+  "recovery.invalidLanding":
+    "Egy korábban mentett elemzés nem állítható vissza.",
   "lifecycle.preparing": "Videó előkészítése…",
   "lifecycle.cancelVideo": "Videóválasztás megszakítása",
   "import.loadError": "Az elemzés nem tölthető be. Válassz másik fájlt.",
   "import.chooseAnother": "Másik fájl választása",
   "restore.selectVideo": "Válaszd ki az elemzéshez tartozó eredeti videófájlt.",
   "exit.title": "Kilépés az elemzésből",
-  "exit.question": "Szeretnél kilépés előtt hordozható JSON biztonsági másolatot készíteni az elemzésről?",
+  "exit.question":
+    "Szeretnél kilépés előtt hordozható JSON biztonsági másolatot készíteni az elemzésről?",
   "exit.export": "Mentés és kilépés",
   "exit.without": "Kilépés mentés nélkül",
   "exit.draft": "A félkész esemény kilépéskor elvész.",
   "exit.exportError": "Az elemzés nem exportálható. Próbáld újra.",
-  "exit.unsaved": "A legutóbbi módosításaid nincsenek helyben mentve. JSON biztonsági másolat nélkül az elemzés elveszhet.",
+  "exit.unsaved":
+    "A legutóbbi módosításaid nincsenek helyben mentve. JSON biztonsági másolat nélkül az elemzés elveszhet.",
   "exit.anyway": "Kilépés így is",
   "exit.finishing": "A helyi mentés befejezése…",
-  "help.session.exit": "Kilépéskor a MatchMark JSON biztonsági másolatot készíthet, mielőtt visszatérsz a kezdőképernyőre. Válaszd a Mentés és kilépés, Kilépés mentés nélkül vagy Mégse gombot. Az automatikus visszaállítási másolat megmarad. A Mégse megtartja a befejezetlen eseményt; a jóváhagyott kilépés elveti.",
+  "help.session.exit":
+    "Kilépéskor a MatchMark JSON biztonsági másolatot készíthet, mielőtt visszatérsz a kezdőképernyőre. Válaszd a Mentés és kilépés, Kilépés mentés nélkül vagy Mégse gombot. Az automatikus visszaállítási másolat megmarad. A Mégse megtartja a befejezetlen eseményt; a jóváhagyott kilépés elveti.",
 } satisfies Record<TranslationKey, string>;
