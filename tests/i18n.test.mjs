@@ -158,7 +158,7 @@ test("landing, player validation, EventForm drafts and Review labels update in p
   const h = createHarness(), ctx = h.context(), players = [{ id: 2, name: "Player name", number: 9 }];
   const Picker = h.load("src/components/VideoPicker.tsx").default;
   const pickerProps = { hasVideo: false };
-  assert(text(h.render(Picker, pickerProps)).includes("Choose a local video"));
+  assert(text(h.render(Picker, pickerProps)).includes("Choose a video to analyse"));
   setLanguage(h, "hu"); assert(text(h.render(Picker, pickerProps)).includes("Válassz videót az elemzéshez"));
   const Players = h.load("src/components/PlayersPanel.tsx").default;
   const props = { players, events: [] }; let tree = h.render(Players, props, ctx);
@@ -195,7 +195,7 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   assert.equal(text(nodes(status, n => n.type === "h2")[0]), "Elemzés");
   assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Elemzés mentése"));
   const Import = h.load("src/components/SessionImport.tsx").default, ctx = h.context(); let tree = h.render(Import, {}, ctx);
-  assert(button(tree, "Elemzés betöltése"));
+  assert(button(tree, "Korábbi elemzés betöltése"));
   assert.equal(nodes(tree, n => n.type === "input")[0].props["aria-label"], "Elemzés betöltése JSON-fájlból");
   await nodes(tree, n => n.type === "input")[0].props.onChange({ currentTarget: { files: [{ text: async () => "bad JSON" }], value: "" } });
   tree = h.render(Import, {}, ctx); assert(text(tree).includes("Az elemzés nem tölthető be."));

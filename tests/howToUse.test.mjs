@@ -47,7 +47,7 @@ test("landing separates How to use from Select video and Import session, and res
   assert.equal(input.props.type, "file");
   assert.equal(input.props.accept, ".mp4,.webm,video/mp4,video/webm");
   assert.equal(input.props["aria-describedby"], "video-format-hint");
-  assert(text(tree).includes("Choose a local video file to start tagging."));
+  assert(text(tree).includes("Choose a video to analyse"));
   assert(text(tree).includes("Recommended format: MP4 (H.264)"));
   assert(text(tree).includes("Your video stays on your device. It is never uploaded to the cloud."));
 

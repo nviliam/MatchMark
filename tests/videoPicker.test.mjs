@@ -22,7 +22,7 @@ test("default picker preserves landing copy, help placement, file attributes and
   const s = setup();
   const picker = nodes(s.tree, node => node.props?.className === "video-picker panel")[0];
   assert(picker);
-  assert(text(s.tree).includes("Choose a local video file to start tagging."));
+  assert(text(s.tree).includes("Choose a video to analyse"));
   assert(text(s.tree).includes("Recommended format: MP4 (H.264)"));
   assert(text(s.tree).includes("Your video stays on your device. It is never uploaded to the cloud."));
   const help = nodes(s.tree, node => node.props?.className === "landing-help")[0];
