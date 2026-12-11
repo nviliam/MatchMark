@@ -138,7 +138,7 @@ export const hu = {
   "session.backupHint":
     "Készíts kézi biztonsági másolatot az Elemzés mentése gombbal.",
   "session.export": "Elemzés mentése",
-  "session.import": "Elemzés betöltése",
+  "session.import": "Korábbi elemzés betöltése",
   "session.exportError":
     "Az elemzés exportálása sikertelen. Próbáld újra. A jelenlegi munkád változatlan.",
   "import.input": "Elemzés betöltése JSON-fájlból",
@@ -183,7 +183,7 @@ export const hu = {
   "help.region": "Így használd",
   "help.load.title": "1. Videó betöltése",
   "help.load.description":
-    "Kattints az Új elemzés vagy (korábban mentett elemzés esetén) az Elemzés betöltése gombra, majd válassz egy meccsvideót az eszközödről. Amint a videó betöltődött, kezdheted is az elemzést. A megbízható lejátszáshoz MP4 (H.264) formátum ajánlott. A videó végig az eszközödön marad, nem töltődik fel szerverre.",
+    "Kattints az Új elemzés vagy (korábban mentett elemzés esetén) a Korábbi elemzés betöltése gombra, majd válassz egy meccsvideót az eszközödről. Amint a videó betöltődött, kezdheted is az elemzést. A megbízható lejátszáshoz MP4 (H.264) formátum ajánlott. A videó végig az eszközödön marad, nem töltődik fel szerverre.",
   "help.load.alt": "A MatchMark kezdőképernyője a videókiválasztó gombbal",
   "help.tag.title": "2. Meccsesemények rögzítése",
   "help.tag.description":
