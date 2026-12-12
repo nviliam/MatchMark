@@ -259,7 +259,7 @@ export const hu = {
   "lifecycle.cancelVideo": "Videóválasztás megszakítása",
   "import.loadError": "Az elemzés nem tölthető be. Válassz másik fájlt.",
   "import.chooseAnother": "Másik fájl választása",
-  "restore.selectVideo": "Válaszd ki az elemzéshez tartozó eredeti videófájlt.",
+  "restore.selectVideo": "Válaszd ki az eredeti videófájlt.",
   "exit.title": "Kilépés az elemzésből",
   "exit.question":
     "Szeretnél kilépés előtt hordozható JSON biztonsági másolatot készíteni az elemzésről?",
