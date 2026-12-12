@@ -244,7 +244,7 @@ export const hu = {
   "screenshot.missing": "A képernyőkép később kerül ide.",
   "session.paused":
     "Az automatikus mentés szünetel, amíg nem rendezed a korábbi helyi mentést.",
-  "recovery.latest": "Legutóbb automatikusan mentett elemzés",
+  "recovery.latest": "Legutóbbi automatikus mentés",
   "recovery.video": "Videó: {fileName}",
   "recovery.continue": "Folytatás",
   "recovery.discardAction": "Elvetés",

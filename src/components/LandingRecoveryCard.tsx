@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { useTranslation } from "../i18n/useTranslation";
-import { localeFor } from "../i18n/translations";
+import { formatRecoveryTimestamp } from "../utils/recoveryTimestamp";
 import type { useSessionRecovery } from "../hooks/useSessionRecovery";
 
 type Props = Pick<ReturnType<typeof useSessionRecovery>, "bootstrap" | "autosave" | "lastSaved" | "recover" | "discard"> & {
@@ -9,7 +9,7 @@ type Props = Pick<ReturnType<typeof useSessionRecovery>, "bootstrap" | "autosave
 };
 
 export default function LandingRecoveryCard({ bootstrap, autosave, lastSaved, recover, discard, continueRef, onDiscarded }: Props) {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
@@ -45,10 +45,15 @@ export default function LandingRecoveryCard({ bootstrap, autosave, lastSaved, re
 
   return <section className="landing-recovery panel" aria-labelledby="landing-recovery-title">
     <h2 id="landing-recovery-title">{busy ? t("recovery.discarding") : invalid ? t("recovery.invalidLanding") : t("recovery.latest")}</h2>
-    {lastSaved && <>
-      <p>{t("recovery.savedAt", { time: new Date(lastSaved.savedAt).toLocaleString(localeFor(language)) })}</p>
-      <p>{t("recovery.video", { fileName: lastSaved.session.video.fileName })}</p>
-    </>}
+    {lastSaved && <p className="landing-recovery-metadata">
+      <time dateTime={lastSaved.savedAt} aria-label={t("recovery.savedAt", { time: formatRecoveryTimestamp(lastSaved.savedAt) })}>
+        {formatRecoveryTimestamp(lastSaved.savedAt)}
+      </time>
+      <span aria-hidden="true"> · </span>
+      <span className="landing-recovery-filename" title={t("recovery.video", { fileName: lastSaved.session.video.fileName })}>
+        {lastSaved.session.video.fileName}
+      </span>
+    </p>}
     {invalid && <p>{t("session.paused")}</p>}
     {(busy || saving) && <p role="status">{busy ? t("recovery.discarding") : t("session.saving")}</p>}
     {autosave.state === "unavailable" && <p role="status">{t("session.unavailable")}</p>}

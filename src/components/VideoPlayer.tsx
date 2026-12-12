@@ -472,8 +472,6 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
 
   return (
     <section ref={landingRef} tabIndex={-1} className="video-player" aria-label={t("video.group")}>
-      {!isAnalysisActive && (!lifecycle.candidate || lifecycle.candidate.source === "new") && <LandingRecoveryCard {...recovery} continueRef={recoveryContinueRef}
-        onDiscarded={() => landingRef.current?.focus()} />}
       {!isAnalysisActive && lifecycle.candidate && lifecycle.candidate.source !== "new" && <section className="panel recovery-preparation" aria-label={t("restore.selectVideo")}>
         <h2>{t("restore.selectVideo")}</h2>
         <VideoReattachment key={lifecycle.candidate.token} expected={lifecycle.candidate.session.video}
@@ -491,6 +489,8 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
       </div>}
       {!isAnalysisActive && (!lifecycle.candidate || lifecycle.candidate.source === "new") && <VideoPicker isPreparingVideo={lifecycle.candidate?.source === "new"} onSelectVideo={handleFileChange}
         onImportSession={handleImportSession} />}
+      {!isAnalysisActive && (!lifecycle.candidate || lifecycle.candidate.source === "new") && <LandingRecoveryCard {...recovery} continueRef={recoveryContinueRef}
+        onDiscarded={() => landingRef.current?.focus()} />}
       {exitState && <ExitAnalysisDialog {...exitState} hasDraft={pending !== null}
         autosaveUnavailable={recovery.autosave.state === "unavailable" || recovery.bootstrap.state === "invalid"}
         onCancel={cancelExit} onConfirm={confirmExit} />}

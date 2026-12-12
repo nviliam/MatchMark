@@ -505,6 +505,44 @@ body:has(.app-analysis) {
 .landing-recovery, .recovery-preparation {
   margin-bottom: var(--space-4);
 }
+.landing-recovery {
+  display: grid;
+  gap: var(--space-2);
+  width: min(100%, 700px);
+  margin-inline: auto;
+  margin-top: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface-glass);
+  text-align: center;
+}
+.landing-recovery > h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.landing-recovery > p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+.landing-recovery-metadata {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.landing-recovery-metadata > time {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.landing-recovery-filename {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .recovery-preparation {
   display: grid;
   gap: var(--space-6);
@@ -537,7 +575,17 @@ body:has(.app-analysis) {
 .landing-recovery-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-3);
+}
+.landing-recovery-actions > button {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .landing-recovery { padding-inline: var(--space-4); }
 }
 .language-switcher {
   display: inline-flex;

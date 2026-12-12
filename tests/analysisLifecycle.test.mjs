@@ -683,6 +683,16 @@ for (const language of ["en", "hu"]) test(`landing recovery and discard confirma
   const props = { bootstrap: { state: "available", record: fixture() }, lastSaved: fixture(), autosave: { state: "paused" }, recover() {}, discard() { cleared++; }, onDiscarded() { landingFocused++; } };
   const render = () => h.render(Card, props, ctx);
   let tree = render(); assert(button(tree, t("recovery.continue"))); assert(text(tree).includes(t("recovery.latest")));
+  const metadata = nodes(tree, n => n.props?.className === "landing-recovery-metadata")[0];
+  const savedTime = nodes(metadata, n => n.type === "time")[0];
+  const local = new Date(props.lastSaved.savedAt);
+  const pad = value => String(value).padStart(2, "0");
+  assert.equal(text(savedTime), `${local.getFullYear()}.${pad(local.getMonth() + 1)}.${pad(local.getDate())}. ${pad(local.getHours())}:${pad(local.getMinutes())}`);
+  assert.equal(savedTime.props.dateTime, props.lastSaved.savedAt);
+  assert(text(metadata).includes(" · original.mp4"));
+  assert(!text(metadata).includes(language === "hu" ? "Mentve:" : "Saved "));
+  assert.equal(nodes(tree, n => n.type === "h2")[0].props.id, "landing-recovery-title");
+  assert.equal(text(nodes(tree, n => n.type === "h2")[0]), language === "hu" ? "Legutóbbi automatikus mentés" : "Latest autosaved analysis");
   button(tree, t("recovery.discardAction")).props.onClick(); tree = render();
   assert(modal.open); assert.equal(focused, 1);
   const dialog = nodes(tree, n => n.type === "dialog")[0];

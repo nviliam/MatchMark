@@ -285,7 +285,7 @@ test("programmatic language updates preserve active playback, panels, Review and
   const recovered = workspace(store, preference.value.language); await recovered.settle();
   const Card = recovered.h.load("src/components/LandingRecoveryCard.tsx").default;
   const card = recovered.h.render(Card, recovered.component("LandingRecoveryCard").props);
-  assert(text(card).includes("Legutóbb automatikusan mentett elemzés"));
+  assert(text(card).includes("Legutóbbi automatikus mentés"));
   assert(button(card, "Folytatás")); assert(button(card, "Elvetés"));
   recovered.component("LandingRecoveryCard").props.recover(); recovered.update(); await recovered.settle();
   assert(recovered.component("VideoReattachment")); assert.deepEqual(record.session.events, before.session.events);
