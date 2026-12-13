@@ -184,80 +184,12 @@ body:has(.how-to-use-panel[open]) {
   color: var(--text-muted);
   font-size: 0.75rem;
 }
-.how-to-use-session {
-  margin-top: 20px;
-  padding: 18px;
-  border: 1px solid var(--badge-border);
-  border-radius: 12px;
-  background: var(--accent-soft);
+.how-to-use-step-text {
+  grid-template-columns: minmax(0, 1fr);
 }
-.how-to-use-session-copy > p + p {
-  margin-top: 10px;
-}
-.how-to-use-shortcuts {
-  padding-top: 20px;
-}
-.how-to-use-shortcuts > p + p {
-  margin-top: 8px;
-}
-.how-to-use-shortcut-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
-  margin-top: 16px;
-}
-.how-to-use-seek-pair,
-.how-to-use-save-shortcuts {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel-row-bg);
-  font-size: 0.8rem;
-}
-.how-to-use-shortcut-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.how-to-use-shortcut-row > span:last-child {
-  color: var(--text-secondary);
-}
-.how-to-use-keys {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.how-to-use-keys kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  min-height: 26px;
-  padding: 2px 6px;
-  border: 1px solid var(--border-medium);
-  border-bottom-width: 2px;
-  border-radius: 5px;
-  background: var(--badge-background);
-  color: var(--badge-text);
-  font: inherit;
-  font-weight: 650;
-}
-.how-to-use-save-shortcuts {
-  margin-top: 12px;
-}
-.how-to-use-session-warning {
-  padding: 12px;
-  border: 1px solid rgb(226 178 89 / 28%);
-  border-radius: 12px;
-  background: rgb(139 101 29 / 12%);
-}
-.how-to-use-session-warning strong {
-  color: #e3bc77;
-}
+.how-to-use-step > div { min-width: 0; }
+.how-to-use-step p + p { margin-top: 8px; }
+.how-to-use-step:last-child { border-bottom: 0; }
 @media (max-width: 640px) {
   .how-to-use-panel {
     width: calc(100vw - 16px);

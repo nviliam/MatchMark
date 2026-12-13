@@ -119,107 +119,68 @@ for (const action of ["Close", "Escape"]) test(`${action} closes the native help
   assert.equal(h.listeners.size, 0);
 });
 
-test("help contains seven ordered sections, exact Quick Seek pairs and platform Save shortcuts without a separate Important block", async () => {
+test("help has six numbered sections, short paragraphs and no separate keyboard or event-saving chapter", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
-  assert.equal(text(nodes(tree, n => n.type === "h2")[0]), "How to use MatchMark");
-  assert(text(tree).includes("MatchMark lets you tag, filter and review football events directly from a local video."));
   assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), [
-    "1. Load a video", "2. Tag match events", "3. Assign players and details", "4. Review your events",
-    "5. Add or edit players", "6. Save, load and recover an analysis", "7. Keyboard shortcuts and Quick Seek",
+    "1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Quick Seek", "6. Save and continue later",
   ]);
-  assert(text(tree).includes("Event shortcuts are displayed on the event buttons and can be customized in Shortcuts."));
-  const rows = nodes(tree, n => n.props?.className === "how-to-use-shortcut-row");
-  assert.deepEqual(rows.map(text), [
-    "2Forward 1.2 s", "Shift+2Rewind 1.2 s", "3Forward 1.5 s", "Shift+3Rewind 1.5 s",
-    "4Forward 2.0 s", "Shift+4Rewind 2.0 s", "Ctrl+EnterWindows / Linux", "Cmd+EntermacOS",
-  ]);
-  assert(rows.every(row => nodes(row, n => n.type === "kbd").length > 0));
-  assert(text(tree).includes("Save current event"));
-  assert(text(tree).includes("Available after completing the event details, when Save is enabled."));
-  assert.equal(nodes(tree, n => n.props?.className === "how-to-use-warning").length, 0);
-  assert(!text(tree).includes("Important"));
+  const sections = nodes(tree, n => n.type === "section");
+  assert.equal(sections.length, 6);
+  assert(sections.every(section => { const count = nodes(section, n => n.type === "p").length; return count >= 1 && count <= 3; }));
+  for (const obsolete of ["Save current event", "Current event saving", "Keyboard shortcuts", "IndexedDB", "schema", "recovery"]) assert(!text(tree).includes(obsolete));
+  const seek = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-quick-seek")[0];
+  assert.deepEqual(nodes(seek, n => n.type === "strong").map(text), ["2, 3 and 4", "Shift"]);
+  assert(text(seek).includes("move forward")); assert(text(seek).includes("move backwards"));
   assert.equal(nodes(tree, n => n.type === "input" || n.type === "video").length, 0);
   h.dispose(ctx);
 });
 
-test("session guide distinguishes local recovery from portable JSON backups and requires video reattachment", async () => {
+test("save guide explains local autosave, portable JSON and selecting the original video again", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
-  const session = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-session-title")[0];
-  assert(session); assert.equal(session.type, "section");
-  const heading = nodes(session, n => n.props?.id === session.props["aria-labelledby"])[0];
-  assert.equal(heading.type, "h3"); assert.equal(text(heading), "6. Save, load and recover an analysis");
-  assert(text(session).includes("Analysis → Export analysis to save your current analysis as a local JSON file."));
-  assert(text(session).includes("From the landing screen, choose Load analysis"));
-  assert(text(session).includes("A matching video opens the analysis automatically."));
-  assert(text(session).includes("select the original local video"));
-  assert(text(session).includes("The video itself is not stored in the JSON file."));
-  assert(text(session).includes("The JSON file contains analysis data and video metadata only."));
-  assert.equal(text(nodes(session, n => n.props?.["aria-label"] === "Analysis workflow")[0]),
-    "New analysis → Video → Analysis · Load analysis → JSON → Original video → Analysis");
-  const screenshot = nodes(session, n => n.type === "img")[0];
-  assert.equal(screenshot.props.src, "/src/assets/how-to-use/session.png");
-  assert.equal(screenshot.props.alt, "MatchMark Session panel with Export session and Import session buttons");
-  assert.equal(nodes(session, n => n.props?.className === "how-to-use-screenshot").length, 1);
-  const warning = nodes(session, n => n.props?.className === "how-to-use-session-warning")[0];
-  assert(warning); assert.equal(warning.type, "p");
-  assert.equal(text(warning), "When available, autosave keeps analysis data and video metadata in this browser (IndexedDB). Recovery is available only in the same browser, profile and site; browser storage can be cleared. Use Export analysis for a portable JSON backup. On the start screen, choose Latest autosaved analysis → Continue, then select the original video. The video is never stored in recovery.");
-  assert(text(session).includes("When you exit an analysis, MatchMark can export a JSON backup before returning to the start screen. Choose Export and exit, Exit without exporting, or Cancel. Autosaved recovery is kept. Cancel keeps unfinished events; confirmed Exit discards them."));
-  assert.equal(nodes(tree, n => n.props?.className === "how-to-use-session-warning").length, 1);
-  assert(!text(tree).includes("does not save sessions automatically yet"));
-  assert(!text(tree).includes("Settings"));
-  assert(!text(tree).includes("not saved permanently yet"));
-  assert(text(tree).includes("customized in Shortcuts."));
+  const save = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-save")[0];
+  assert.equal(nodes(save, n => n.type === "p").length, 3);
+  assert.deepEqual(nodes(save, n => n.type === "strong").map(text), ["Save"]);
+  for (const phrase of ["locally in your browser", "JSON file", "another browser or on another computer", "latest autosaved version from the start screen", "does not store the video"]) assert(text(save).includes(phrase));
+  assert.equal(nodes(save, n => n.type === "img").length, 0);
   h.dispose(ctx);
 });
 
-test("Players guide explains roster editing and event assignment with the supplied Players screenshot", async () => {
+test("player setup comes before tagging and event details stay in the tagging chapter", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const players = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-players")[0];
-  assert(players); assert.equal(players.props.className, "how-to-use-step");
-  assert.equal(text(nodes(players, n => n.type === "h3")[0]), "5. Add or edit players");
-  assert(text(players).includes("Open the Players panel to add, edit or remove players from the current roster."));
-  assert(text(players).includes("Players can then be assigned to tagged events during the analysis."));
-  assert.equal(nodes(players, n => n.type === "img")[0].props.src, "/src/assets/how-to-use/players.png");
-  assert.equal(nodes(players, n => n.props?.className === "how-to-use-screenshot").length, 1);
+  assert.equal(text(nodes(players, n => n.type === "h3")[0]), "2. Add players");
+  assert(text(players).includes("add the players you want to track")); assert(text(players).includes("edit existing ones"));
+  const tag = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-tag-events")[0];
+  assert.deepEqual(nodes(tag, n => n.type === "strong").map(text), ["Pass", "Shot", "Dribble", "Tackle"]);
+  assert(text(tag).includes("Choose the player, add any required details and save the event."));
+  assert(text(tag).includes("when you select the event"));
   h.dispose(ctx);
 });
 
-test("all six supplied screenshots render in workflow order using the exact local filenames", async () => {
+test("only three useful screenshots render in guide order; text-only chapters have no image slots", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const images = nodes(tree, n => n.type === "img");
-  assert.deepEqual(images.map(image => image.props.src), [
-    "/src/assets/how-to-use/load-video.png", "/src/assets/how-to-use/tag-events.png",
-    "/src/assets/how-to-use/assign-details.png", "/src/assets/how-to-use/review-events.png",
-    "/src/assets/how-to-use/players.png", "/src/assets/how-to-use/session.png",
-  ]);
+  assert.deepEqual(images.map(image => image.props.src), ["/src/assets/how-to-use/players.png", "/src/assets/how-to-use/tag-events.png", "/src/assets/how-to-use/review-events.png"]);
   assert.equal(nodes(tree, n => n.type === "figcaption").length, 0);
   assert(images.every(image => image.props.alt && image.props.loading === "lazy" && image.props.decoding === "async"));
   h.dispose(ctx);
 });
 
-test("missing screenshots render honest text slots without broken images or nonexistent imports", async () => {
-  const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts"))
-    ? "export const howToUseScreenshots = {};" : source);
+test("missing retained screenshots show honest fallback slots without broken images", () => {
+  const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts")) ? "export const howToUseScreenshots = {};" : source);
   const { tree, ctx, modal } = mountPanel(h);
-  assert.equal(nodes(tree, n => n.type === "figure").length, 6);
+  assert.equal(nodes(tree, n => n.type === "figure").length, 3);
   assert.equal(nodes(tree, n => n.type === "img").length, 0);
-  assert.equal(nodes(tree, n => n.type === "figcaption" && text(n).includes("Screenshot to be added.")).length, 6);
-  assert(modal.open); h.dispose(ctx); assert(!modal.open);
-  assert.equal(h.listeners.size, 0);
+  assert.equal(nodes(tree, n => n.type === "figcaption" && text(n).includes("Screenshot to be added.")).length, 3);
+  assert(modal.open); h.dispose(ctx); assert(!modal.open); assert.equal(h.listeners.size, 0);
 });
 
-test("a partial local screenshot manifest renders supplied images with descriptive alt text and retains missing slots", async () => {
-  const supplied = { "load-video": "/assets/load-video-test.png", "review-events": "/assets/review-events-test.png" };
-  const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts"))
-    ? `export const howToUseScreenshots = ${JSON.stringify(supplied)};` : source);
+test("a partial manifest retains descriptive alt text and fallbacks only for the selected screenshots", () => {
+  const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts")) ? 'export const howToUseScreenshots = {"review-events": "/assets/review-events-test.png"};' : source);
   const { tree, ctx } = mountPanel(h);
   const images = nodes(tree, n => n.type === "img");
-  assert.deepEqual(images.map(image => image.props.src), Object.values(supplied));
-  assert.deepEqual(images.map(image => image.props.alt), [
-    "MatchMark start screen with the Select video button",
-    "MatchMark Events panel with event and player filters and the Review events button",
-  ]);
-  assert(images.every(image => image.props.loading === "lazy" && image.props.decoding === "async"));
-  assert.equal(nodes(tree, n => n.type === "figcaption").length, 4);
+  assert.deepEqual(images.map(image => image.props.src), ["/assets/review-events-test.png"]);
+  assert.equal(images[0].props.alt, "MatchMark Events panel with event and player filters and the Review events button");
+  assert.equal(nodes(tree, n => n.type === "figcaption").length, 2);
   h.dispose(ctx);
 });

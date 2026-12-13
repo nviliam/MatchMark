@@ -32,7 +32,14 @@ for (const language of ["en", "hu"]) test(`help explains landing entry, portable
   const t = createTranslator(language);
   const tree = h.render(h.load("src/components/HowToUsePanel.tsx").default, { onClose() {} });
   const copy = text(tree);
-  for (const key of ["help.load.description", "help.session.import", "help.session.reattach", "help.session.autosave", "help.session.backup", "help.session.videoRecovery", "help.session.exit"]) assert(copy.includes(t(key)), key);
+  assert.equal(nodes(tree, n => n.type === "h3").length, 6);
+  assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), language === "hu"
+    ? ["1. Videó betöltése", "2. Játékosok hozzáadása", "3. Események tagelése", "4. Események visszanézése", "5. Gyors léptetés", "6. Mentés és folytatás"]
+    : ["1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Quick Seek", "6. Save and continue later"]);
+  const emphasis = nodes(tree, n => n.type === "strong").map(text);
+  for (const key of ["landing.select", "session.import", "nav.players", "nav.session", "events.pass", "events.shot", "events.dribble", "events.tackle"]) assert(emphasis.includes(t(key)), key);
+  assert(!copy.includes("**")); assert(!/\{\w+\}/.test(copy));
+  for (const technical of ["IndexedDB", "schema", "recovery", "Munkamenet"]) assert(!copy.includes(technical));
   for (const obsolete of ["Resume analysis", "Change video", "Start fresh", "Previous session found", "Continue analysis", "Munkamenet"]) assert(!copy.includes(obsolete));
 });
 
@@ -85,7 +92,7 @@ test("provider defaults to EN, exposes an accessible EN/HU switcher, persists on
   assert.equal(button(tree, "EN").props["aria-pressed"], true);
   assert.equal(button(tree, "HU").props["aria-label"], "Magyar");
   button(tree, "HU").props.onClick(); s.update();
-  assert.equal(s.html.lang, "hu"); assert.equal(s.value.t("nav.session"), "Elemzés");
+  assert.equal(s.html.lang, "hu"); assert.equal(s.value.t("nav.session"), "Mentés");
   assert.deepEqual(s.writes, [["matchmark-language", "hu"]]);
   button(s.switcher(), "HU").props.onClick(); s.update(); s.update(); assert.equal(s.writes.length, 1);
   // StrictMode effect replay may reapply lang, but must never persist on render.
@@ -134,7 +141,7 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   assert.equal(nodes(controls, node => node.type === components.LanguageSwitcher).length, 0);
   assert(nodes(controls, node => node.props?.className === "event-action-label").some(node => text(node) === (language === "hu" ? "Passz" : "Pass")));
   assert(button(controls, language === "hu" ? "Játékosok" : "Players"));
-  assert(button(controls, language === "hu" ? "Elemzés" : "Analysis"));
+  assert(button(controls, language === "hu" ? "Mentés" : "Save"));
   component("EventButtons").props.onSelect("custom"); update();
   component("EventForm").props.onSave(undefined, { type: "custom", description: "Unchanged user text" }); update();
   component("EventButtons").props.onOpenEvents(); update();
@@ -192,7 +199,7 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   const h = createHarness(); setLanguage(h, "hu");
   const Session = h.load("src/components/SessionPanel.tsx").default;
   const status = h.render(Session, { autosave: { state: "saved", savedAt: "2026-12-01T10:00:00Z" }, exportError: "" });
-  assert.equal(text(nodes(status, n => n.type === "h2")[0]), "Elemzés");
+  assert.equal(text(nodes(status, n => n.type === "h2")[0]), "Mentés");
   assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Elemzés mentése"));
   const Import = h.load("src/components/SessionImport.tsx").default, ctx = h.context(); let tree = h.render(Import, {}, ctx);
   assert(button(tree, "Korábbi elemzés betöltése"));
@@ -217,13 +224,13 @@ test("How to Use and screenshot preview localize text while retaining the same E
   const h = createHarness(), ctx = h.context(), Help = h.load("src/components/HowToUsePanel.tsx").default;
   let guide = h.render(Help, {}, ctx); assert(text(guide).includes("How to use MatchMark"));
   setLanguage(h, "hu"); guide = h.render(Help, {}, ctx);
-  assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("Billentyűparancsok és gyors léptetés"));
-  assert(text(guide).includes("6. Elemzés mentése és visszaállítása"));
-  assert(text(guide).includes("az Elemzés mentése gombbal"));
-  assert(text(guide).includes("válaszd az Elemzés betöltése gombot"));
+  assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("Gyors léptetés"));
+  assert(text(guide).includes("6. Mentés és folytatás"));
+  assert(text(guide).includes("A Mentés menüben JSON-fájlként"));
+  assert(text(guide).includes("Korábbi elemzés betöltése"));
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const props = nodes(guide, n => n.type === Screenshot)[0].props;
-  assert.equal(props.src, "/src/assets/how-to-use/load-video.png"); assert(props.alt.includes("kezdőképernyője"));
+  assert.equal(props.src, "/src/assets/how-to-use/players.png"); assert(props.alt.includes("Játékosok"));
   const previewCtx = h.context(); let preview = h.render(Screenshot, props, previewCtx);
   nodes(preview, n => n.type === "button")[0].props.onClick(); preview = h.render(Screenshot, props, previewCtx);
   assert.equal(nodes(preview, n => n.type === "dialog").length, 1); assert(button(preview, "Bezárás"));
@@ -231,7 +238,7 @@ test("How to Use and screenshot preview localize text while retaining the same E
   const englishProps = nodes(guide, n => n.type === Screenshot)[0].props;
   preview = h.render(Screenshot, englishProps, previewCtx);
   assert.equal(nodes(preview, n => n.type === "dialog").length, 1);
-  assert.equal(nodes(preview, n => n.type === "dialog")[0].props["aria-label"], "Larger image: Load a video");
+  assert.equal(nodes(preview, n => n.type === "dialog")[0].props["aria-label"], "Larger image: Add players");
   assert.equal(englishProps.src, props.src); h.dispose(ctx); h.dispose(previewCtx);
 });
 

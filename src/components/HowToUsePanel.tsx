@@ -9,58 +9,37 @@ import {
 
 type Props = { onClose: () => void };
 
-const createSteps = (t: Translate): readonly {
-  id: HowToUseScreenshotId;
-  title: string;
-  description: string;
-  screenshotAlt: string;
-}[] => [
-  {
-    id: "load-video",
-    title: t("help.load.title"),
-    description:
-      t("help.load.description"),
-    screenshotAlt: t("help.load.alt"),
-  },
-  {
-    id: "tag-events",
-    title: t("help.tag.title"),
-    description:
-      t("help.tag.description"),
-    screenshotAlt:
-      t("help.tag.alt"),
-  },
-  {
-    id: "assign-details",
-    title: t("help.details.title"),
-    description:
-      t("help.details.description"),
-    screenshotAlt:
-      t("help.details.alt"),
-  },
-  {
-    id: "review-events",
-    title: t("help.review.title"),
-    description:
-      t("help.review.description"),
-    screenshotAlt:
-      t("help.review.alt"),
-  },
-  {
-    id: "players",
-    title: t("help.players.title"),
-    description:
-      t("help.players.description"),
-    screenshotAlt:
-      t("help.players.alt"),
-  },
-];
+// Only these trusted translation strings use **emphasis**; render React nodes, never HTML.
+function emphasize(copy: string) {
+  return copy.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+    part.startsWith("**") ? <strong key={index}>{part.slice(2, -2)}</strong> : part);
+}
 
-const quickSeek = [
-  { key: "2", seconds: "1.2" },
-  { key: "3", seconds: "1.5" },
-  { key: "4", seconds: "2.0" },
-] as const;
+const createSteps = (t: Translate): readonly {
+  id: string;
+  title: string;
+  paragraphs: readonly string[];
+  screenshot?: { id: HowToUseScreenshotId; alt: string };
+}[] => [
+  { id: "load-video", title: t("help.load.title"), paragraphs: [
+    t("help.load.description", { newAnalysis: t("landing.select"), loadAnalysis: t("session.import") }),
+    t("help.load.privacy"),
+  ] },
+  { id: "players", title: t("help.players.title"), paragraphs: [
+    t("help.players.description", { players: t("nav.players") }),
+  ], screenshot: { id: "players", alt: t("help.players.alt") } },
+  { id: "tag-events", title: t("help.tag.title"), paragraphs: [
+    t("help.tag.description", { pass: t("events.pass"), shot: t("events.shot"), dribble: t("events.dribble"), tackle: t("events.tackle") }),
+    t("help.tag.details"),
+  ], screenshot: { id: "tag-events", alt: t("help.tag.alt") } },
+  { id: "review-events", title: t("help.review.title"), paragraphs: [
+    t("help.review.description"), t("help.review.mode", { events: t("nav.events"), review: t("review.label") }),
+  ], screenshot: { id: "review-events", alt: t("help.review.alt") } },
+  { id: "quick-seek", title: t("help.seek.title"), paragraphs: [t("help.seek.description"), t("help.seek.hint")] },
+  { id: "save", title: t("help.save.title"), paragraphs: [
+    t("help.save.autosave"), t("help.save.export", { save: t("nav.session") }), t("help.save.continue"),
+  ] },
+];
 
 export default function HowToUsePanel({ onClose }: Props) {
   const { t } = useTranslation();
@@ -115,87 +94,17 @@ export default function HowToUsePanel({ onClose }: Props) {
         aria-label={t("help.region")}
         tabIndex={0}
       >
-        {steps.map((step) => (
-          <section
-            className="how-to-use-step"
-            key={step.id}
-            aria-labelledby={`how-to-use-${step.id}`}
-          >
+        {steps.map((step, index) => (
+          <section className={step.screenshot ? "how-to-use-step" : "how-to-use-step how-to-use-step-text"}
+            key={step.id} aria-labelledby={`how-to-use-${step.id}`}>
             <div>
-              <h3 id={`how-to-use-${step.id}`}>{step.title}</h3>
-              <p>{step.description}</p>
+              <h3 id={`how-to-use-${step.id}`}>{index + 1}. {step.title}</h3>
+              {step.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{emphasize(paragraph)}</p>)}
             </div>
-            <ExpandableScreenshot id={step.id} src={howToUseScreenshots[step.id]}
-              alt={step.screenshotAlt} title={step.title.replace(/^\d+\.\s*/, "")} />
+            {step.screenshot && <ExpandableScreenshot id={step.screenshot.id}
+              src={howToUseScreenshots[step.screenshot.id]} alt={step.screenshot.alt} title={step.title} />}
           </section>
         ))}
-        <section
-          className="how-to-use-step how-to-use-session"
-          aria-labelledby="how-to-use-session-title"
-        >
-          <div className="how-to-use-session-copy">
-            <h3 id="how-to-use-session-title">{t("help.session.title")}</h3>
-            <p>{t("help.session.export")}</p>
-            <p>{t("help.session.import")}</p>
-            <p>{t("help.session.exit")}</p>
-            <p>{t("help.session.reattach")}</p>
-            <p>
-              <strong>{t("help.session.noVideo")}</strong>{" "}{t("help.session.metadata")}</p>
-            <p aria-label={t("help.session.workflowLabel")}>{t("help.session.workflow")}</p>
-            <p className="how-to-use-session-warning">{t("help.session.autosave")}{" "}{t("help.session.backup")}{" "}{t("help.session.videoRecovery")}</p>
-          </div>
-          <ExpandableScreenshot id="session" src={howToUseScreenshots.session}
-            alt={t("help.session.alt")}
-            title={t("help.session.imageTitle")} />
-        </section>
-        <section
-          className="how-to-use-shortcuts"
-          aria-labelledby="how-to-use-shortcuts-title"
-        >
-          <h3 id="how-to-use-shortcuts-title">{t("help.shortcuts.title")}</h3>
-          <p>{t("help.shortcuts.intro")}</p>
-          <p>{t("help.shortcuts.events")}</p>
-          <div className="how-to-use-shortcut-grid">
-            {quickSeek.map(({ key, seconds }) => (
-              <div className="how-to-use-seek-pair" key={key}>
-                <div className="how-to-use-shortcut-row">
-                  <span className="how-to-use-keys">
-                    <kbd>{key}</kbd>
-                  </span>
-                  <span>{t("help.forward", { seconds })}</span>
-                </div>
-                <div className="how-to-use-shortcut-row">
-                  <span className="how-to-use-keys">
-                    <kbd>Shift</kbd>
-                    <span>+</span>
-                    <kbd>{key}</kbd>
-                  </span>
-                  <span>{t("help.rewind", { seconds })}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="how-to-use-save-shortcuts">
-            <strong>{t("help.saveCurrent")}</strong>
-            <div className="how-to-use-shortcut-row">
-              <span className="how-to-use-keys">
-                <kbd>Ctrl</kbd>
-                <span>+</span>
-                <kbd>Enter</kbd>
-              </span>
-              <span>Windows / Linux</span>
-            </div>
-            <div className="how-to-use-shortcut-row">
-              <span className="how-to-use-keys">
-                <kbd>Cmd</kbd>
-                <span>+</span>
-                <kbd>Enter</kbd>
-              </span>
-              <span>macOS</span>
-            </div>
-            <p>{t("help.saveAvailable")}</p>
-          </div>
-        </section>
       </div>
     </dialog>
   );

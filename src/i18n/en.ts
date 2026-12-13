@@ -11,7 +11,7 @@ export const en = {
   "nav.events": "Events",
   "nav.players": "Players",
   "nav.shortcuts": "Shortcuts",
-  "nav.session": "Analysis",
+  "nav.session": "Save",
   "nav.exit": "Exit",
   "app.tagline": "Football analysis made simple",
   "language.group": "Interface language",
@@ -123,7 +123,7 @@ export const en = {
   "shortcuts.reserved": "{key} is reserved for Quick Seek.",
   "shortcuts.single": "Choose a single letter, number or symbol.",
   "shortcuts.assigned": "{key} is already assigned to {event}.",
-  "session.close": "Close analysis",
+  "session.close": "Close save panel",
   "session.hint":
     "Export your analysis to a local JSON file for a portable backup.",
   "session.autosave": "Autosave",
@@ -173,64 +173,29 @@ export const en = {
     "Video metadata could not be read. Please choose another video. Your analysis has been kept.",
   "help.open": "How to use",
   "help.title": "How to use MatchMark",
-  "help.intro":
-    "MatchMark lets you tag, filter and review football events directly from a local video.",
+  "help.intro": "MatchMark lets you tag, filter and review football events directly from a local video.",
   "help.region": "Usage guide",
-  "help.load.title": "1. Load a video",
-  "help.load.description":
-    "Click New analysis or, if you want to continue a previously saved analysis, Load analysis, then choose a match video from your device. Once the video has loaded, you can start analysing straight away. MP4 (H.264) is recommended for reliable playback. Your video stays on your device at all times and is never uploaded to a server.",
-  "help.load.alt": "MatchMark start screen with the Select video button",
-  "help.tag.title": "2. Tag match events",
-  "help.tag.description":
-    "Press an event button or its keyboard shortcut to capture the current video timestamp. Complete the details, then choose Save to keep the event.",
-  "help.tag.alt":
-    "MatchMark tagging workspace with the video and top, left and right event rails",
-  "help.details.title": "3. Assign players and details",
-  "help.details.description":
-    "Select a player and complete the event-specific options. Custom events need a description and can have no player. At the final step, choose Save or press Ctrl+Enter (Windows/Linux) or Cmd+Enter (macOS).",
-  "help.details.alt":
-    "MatchMark event form with player selection and event-specific details",
-  "help.review.title": "4. Review your events",
-  "help.review.description":
-    "Open Events to filter by event type and player. Start Review and use Previous / Next to move through the filtered events. Click an event in Events to jump to its timestamp.",
-  "help.review.alt":
-    "MatchMark Events panel with event and player filters and the Review events button",
-  "help.players.title": "5. Add or edit players",
-  "help.players.description":
-    "Open the Players panel to add, edit or remove players from the current roster. Players can then be assigned to tagged events during the analysis.",
-  "help.players.alt":
-    "MatchMark Players panel with the Add player form and roster Edit and Delete buttons",
-  "help.session.title": "6. Save, load and recover an analysis",
-  "help.session.export":
-    "Use Analysis → Export analysis to save your current analysis as a local JSON file.",
-  "help.session.import":
-    "From the landing screen, choose Load analysis, select your JSON file, then select the original video. A matching video opens the analysis automatically.",
-  "help.session.reattach":
-    "After loading a JSON or continuing an autosaved analysis, select the original local video. If it does not match, choose Choose another video or Use this video anyway.",
-  "help.session.noVideo": "The video itself is not stored in the JSON file.",
-  "help.session.metadata":
-    "The JSON file contains analysis data and video metadata only.",
-  "help.session.workflowLabel": "Analysis workflow",
-  "help.session.workflow":
-    "New analysis → Video → Analysis · Load analysis → JSON → Original video → Analysis",
-  "help.session.autosave":
-    "When available, autosave keeps analysis data and video metadata in this browser (IndexedDB). Recovery is available only in the same browser, profile and site; browser storage can be cleared.",
-  "help.session.backup": "Use Export analysis for a portable JSON backup.",
-  "help.session.videoRecovery":
-    "On the start screen, choose Latest autosaved analysis → Continue, then select the original video. The video is never stored in recovery.",
-  "help.session.alt":
-    "MatchMark Session panel with Export session and Import session buttons",
-  "help.session.imageTitle": "Save, load and recover an analysis",
-  "help.shortcuts.title": "7. Keyboard shortcuts and Quick Seek",
-  "help.shortcuts.intro":
-    "Use keyboard shortcuts to reduce mouse movement and keep your focus on the video.",
-  "help.shortcuts.events":
-    "Event shortcuts are displayed on the event buttons and can be customized in Shortcuts.",
-  "help.forward": "Forward {seconds} s",
-  "help.rewind": "Rewind {seconds} s",
-  "help.saveCurrent": "Save current event",
-  "help.saveAvailable":
-    "Available after completing the event details, when Save is enabled.",
+  "help.players.alt": "MatchMark Players panel with the Add player form and roster Edit and Delete buttons",
+  "help.tag.alt": "MatchMark tagging workspace with the video and top, left and right event rails",
+  "help.review.alt": "MatchMark Events panel with event and player filters and the Review events button",
+  "help.load.title": "Load a video",
+  "help.load.description": "Choose **{newAnalysis}**, then select a match video from your device. To continue a saved analysis, choose **{loadAnalysis}**, select its JSON file, then choose the original video.",
+  "help.load.privacy": "Your video stays on your device and is never uploaded to a server.",
+  "help.players.title": "Add players",
+  "help.players.description": "Use the **{players}** menu to add the players you want to track. You can add new players or edit existing ones at any time.",
+  "help.tag.title": "Tag events",
+  "help.tag.description": "While watching the video, select the event you want to tag, such as **{pass}**, **{shot}**, **{dribble}** or **{tackle}**.",
+  "help.tag.details": "Choose the player, add any required details and save the event. MatchMark records the video time when you select the event.",
+  "help.review.title": "Review events",
+  "help.review.description": "Saved events appear in the event list. Click an event to jump straight back to that moment in the video.",
+  "help.review.mode": "Open **{events}** to filter your events. Use **{review}** to go through all events or just the filtered selection.",
+  "help.seek.title": "Quick Seek",
+  "help.seek.description": "Use the **2, 3 and 4** keys to quickly move forward through the video. Hold **Shift** with the same keys to move backwards.",
+  "help.seek.hint": "This is useful when you want to watch the same moment several times.",
+  "help.save.title": "Save and continue later",
+  "help.save.autosave": "MatchMark automatically saves your analysis locally in your browser while you work, when autosave is available.",
+  "help.save.export": "Use the **{save}** menu to export the analysis as a JSON file. This file can later be loaded in another browser or on another computer.",
+  "help.save.continue": "After leaving an analysis, continue the latest autosaved version from the start screen. Select the video file again: MatchMark does not store the video itself.",
   "screenshot.open": "Open larger image: {title}",
   "screenshot.larger": "Larger image: {title}",
   "screenshot.close": "Close image preview",
@@ -262,8 +227,6 @@ export const en = {
     "Your latest changes are not saved locally. Exiting without a JSON backup may lose this analysis.",
   "exit.anyway": "Exit anyway",
   "exit.finishing": "Finishing local save…",
-  "help.session.exit":
-    "When you exit an analysis, MatchMark can export a JSON backup before returning to the start screen. Choose Export and exit, Exit without exporting, or Cancel. Autosaved recovery is kept. Cancel keeps unfinished events; confirmed Exit discards them.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

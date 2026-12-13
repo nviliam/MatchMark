@@ -1,23 +1,20 @@
-# How to Use screenshot requirements
+# How to Use screenshot audit
 
-The six existing local PNGs are imported by `screenshots.ts`. Phase D changes no images and generates none. The guide keeps their current imports; alt text describes the existing image rather than pretending it already shows the new UI. Screenshots remain English-only; surrounding text and preview controls are localized.
+The guide has six short chapters: Load a video, Add players, Tag events, Review events, Quick Seek, Save and continue later. Only the player, tagging and review chapters need images. The existing ExpandableScreenshot thumbnail/native-dialog preview and its focus/Close/Escape behavior remain unchanged.
 
-| Asset | Required manual action | Required content |
+| Asset | Guide usage | Manual capture requirement |
 | --- | --- | --- |
-| `load-video.png` | Recapture before public beta | Full landing: New analysis, Load analysis, EN/HU switcher, How to Use. Prefer no recovery card; capture recovery separately. |
-| `session.png` | Recapture before public beta | Active Analysis panel: Analysis, Autosave status, Export analysis. No import control. |
-| `tag-events.png` | Review for label consistency | Video and event rails with event-specific details. |
-| `assign-details.png` | Review for label consistency | Player selection and event details. |
-| `review-events.png` | Retain, verify visually | Events filters, saved events and Review launcher; this is not active Review. |
-| `players.png` | Retain, verify visually | Add player form, roster, Edit/Delete. |
+| `players.png` | Retained for Add players: form, roster, Edit/Delete are still relevant. | Recapture before release to replace the old Session menu with Save. |
+| `tag-events.png` | Retained for Tag events: highlighted event rails still explain tagging. | Recapture before release with Save in the navigation. Prefer also showing the player/details form in the same capture. |
+| `review-events.png` | Retained for Review events: filters, saved events and the Review launcher remain useful. This is not active Review mode. | Recapture before release with Save in the navigation. |
+| `load-video.png` | Removed from the manifest and guide; old landing is misleading. Text is sufficient for loading. | Optional replacement: current New analysis / Load analysis landing, EN/HU and How to Use. |
+| `assign-details.png` | No longer needed as a separate guide image/chapter. The tagging chapter explains player/details selection. | No separate replacement required. |
+| `session.png` | Removed from the manifest and guide; old export/import controls no longer match the UI. | Optional replacement: current Save panel, Autosave status and Export analysis, with no load/import control. |
 
-Recommended additional captures (not created or imported yet):
+The three retained assets were visually inspected: their highlighted subject remains useful, but all still show the historical Session navigation label. Their current alt text describes the actual subject; do not claim that the images already show Save.
 
-- `recovery.png`: Latest autosaved analysis, saved time, video filename, Continue and Discard on the landing. Use a valid committed autosave; exclude private filenames.
-- `exit-analysis.png`: Exit analysis dialog with Export and exit, Exit without exporting and Cancel. A draft-warning variant is optional.
+Other optional future captures: a current landing card with Latest autosaved analysis / Legutóbbi automatikus mentés, saved time, filename, Continue and Discard; or an active Review view. Add them only if they explain more than the short text. Quick Seek does not need its own screenshot. The guide deliberately has no empty image slots for text-only chapters.
 
-Capture the actual app manually with a local sample video and nonprivate analysis data. Do not generate mockups. Keep filenames/case consistent. Replace existing files only after review; update their EN/HU alt text at the same time. The old session image still depicts historical export/import controls, so its current alt text remains literal until replacement.
+No PNG was edited, generated or deleted. Unused legacy files remain on disk but are not imported into the guide build. No nonexistent assets are imported. Capture the actual application manually using nonprivate sample data. Add a new image to the manifest and guide only once its file exists; update EN/HU alt text at the same time. Images remain English-only; surrounding copy and preview controls are localized.
 
-Add new assets to the manifest and guide only once the files exist. The partial manifest deliberately supports missing-image slots. Never import a nonexistent recovery or Exit PNG.
-
-Manual visual checks: desktop two-column help, narrow (~375px) stacked layout, HU long labels, internal dialog scrolling, readable screenshots without stretching. Expand each thumbnail with mouse, Enter and Space. Check native Tab/Shift+Tab containment, Close/Escape closing only the image preview, focus returning to the same thumbnail, then Escape closing help and returning focus to How to Use. Preview Close must remain reachable on mobile.
+Manual release checks: desktop two-column illustrated chapters, narrow (~375px) stacked layout, long HU labels, internal dialog scrolling, readable images without stretching. Open all three thumbnails with mouse, Enter and Space; verify native Tab/Shift+Tab containment. Close/Escape should close only the preview and return focus to its thumbnail. A subsequent Escape closes help and returns focus to How to Use.

@@ -13,7 +13,7 @@ export const hu = {
   "nav.events": "Események",
   "nav.players": "Játékosok",
   "nav.shortcuts": "Billentyűparancsok",
-  "nav.session": "Elemzés",
+  "nav.session": "Mentés",
   "nav.exit": "Kilépés",
   "app.tagline": "Futball elemzés egyszerűen",
   "language.group": "A felület nyelve",
@@ -126,7 +126,7 @@ export const hu = {
   "shortcuts.reserved": "A(z) {key} a gyors léptetéshez van fenntartva.",
   "shortcuts.single": "Egyetlen betűt, számot vagy szimbólumot válassz.",
   "shortcuts.assigned": "A(z) {key} már ehhez tartozik: {event}.",
-  "session.close": "Elemzés bezárása",
+  "session.close": "Mentés panel bezárása",
   "session.hint":
     "Mentsd az elemzést helyi JSON-fájlba, hogy hordozható biztonsági másolatod legyen.",
   "session.autosave": "Automatikus mentés",
@@ -178,66 +178,29 @@ export const hu = {
     "A videó metaadatai nem olvashatók. Válassz másik videót. Az elemzés megmaradt.",
   "help.open": "Így használd",
   "help.title": "A MatchMark használata",
-  "help.intro":
-    "Közvetlenül a gépeden rögzítheted, szűrheted és nézheted vissza a mérkőzés fontos eseményeit. ",
+  "help.intro": "Közvetlenül a gépeden rögzítheted, szűrheted és nézheted vissza a mérkőzés fontos eseményeit. ",
   "help.region": "Így használd",
-  "help.load.title": "1. Videó betöltése",
-  "help.load.description":
-    "Kattints az Új elemzés vagy (korábban mentett elemzés esetén) a Korábbi elemzés betöltése gombra, majd válassz egy meccsvideót az eszközödről. Amint a videó betöltődött, kezdheted is az elemzést. A megbízható lejátszáshoz MP4 (H.264) formátum ajánlott. A videó végig az eszközödön marad, nem töltődik fel szerverre.",
-  "help.load.alt": "A MatchMark kezdőképernyője a videókiválasztó gombbal",
-  "help.tag.title": "2. Meccsesemények rögzítése",
-  "help.tag.description":
-    "Nyomj meg egy eseménygombot vagy a hozzá tartozó billentyűt a videó aktuális időpontjának rögzítéséhez. Add meg a részleteket, majd kattints a Mentés gombra.",
-  "help.tag.alt":
-    "A MatchMark elemzőfelülete a videóval és a felső, bal és jobb oldali eseménysávokkal",
-  "help.details.title": "3. Játékos és részletek megadása",
-  "help.details.description":
-    "Válassz játékost, és add meg az eseményhez tartozó részleteket. Az Egyéni eseményhez leírás kell, játékos megadása nem kötelező. Az utolsó lépésben kattints a Mentés gombra, vagy nyomj Ctrl+Enter (Windows/Linux), illetve Cmd+Enter (macOS) billentyűt.",
-  "help.details.alt":
-    "A MatchMark eseményűrlapja a játékosválasztással és az esemény részleteivel",
-  "help.review.title": "4. Események visszanézése",
-  "help.review.description":
-    "Az Események panelen szűrj eseménytípusra és játékosra. Indítsd el a visszanézést, majd az Előző / Tovább gombokkal lépj a szűrt események között. A listában egy eseményre kattintva közvetlenül annak időpontjára ugorhatsz.",
-  "help.review.alt":
-    "A MatchMark Események panelje esemény- és játékosszűrőkkel, valamint a visszanézés gombjával",
-  "help.players.title": "5. Játékosok hozzáadása és szerkesztése",
-  "help.players.description":
-    "A Játékosok panelen adhatsz hozzá játékosokat a kerethez, szerkesztheted vagy törölheted őket. Elemzés közben a rögzített eseményekhez rendelheted a játékosokat.",
-  "help.players.alt":
-    "A MatchMark Játékosok panelje az új játékos űrlapjával és a keret szerkesztő- és törlőgombjaival",
-  "help.session.title": "6. Elemzés mentése és visszaállítása",
-  "help.session.export":
-    "Az Elemzés panelen az Elemzés mentése gombbal helyi JSON-fájlba mentheted az elemzésedet.",
-  "help.session.import":
-    "A kezdőképernyőn válaszd az Elemzés betöltése gombot, válaszd ki a JSON-fájlt, majd az eredeti videót. Egyező videónál az elemzés automatikusan megnyílik.",
-  "help.session.reattach":
-    "JSON betöltése vagy automatikus mentés folytatása után válaszd ki az eredeti helyi videót. Eltérés esetén válaszd a Másik videó választása vagy a Mégis ezt a videót használom gombot.",
-  "help.session.noVideo":
-    "Az elemzés mentett fájlja nem tartalmazza magát a videót.",
-  "help.session.metadata":
-    "A mentett fájl csak az elemzés adatait és a videó metaadatait tartalmazza.",
-  "help.session.workflowLabel": "Az elemzés lépései",
-  "help.session.workflow":
-    "Elemzés → Elemzés mentése → Böngésző bezárása → Későbbi betöltés → Eredeti videó kiválasztása → Elemzés megnyílik",
-  "help.session.autosave":
-    "Ha elérhető, az automatikus mentés az elemzés adatait és a videó metaadatait helyben, a böngészőben tárolja (IndexedDB). A visszaállítás ugyanabban a böngészőben, profilban és webhelyen érhető el; a böngésző tárhelye törlődhet.",
-  "help.session.backup":
-    "Hordozható biztonsági másolathoz használd az Elemzés mentése gombot.",
-  "help.session.videoRecovery":
-    "A kezdőképernyőn válaszd a Legutóbb automatikusan mentett elemzés → Folytatás lehetőséget, majd az eredeti videót. A visszaállítási másolat nem tárolja a videót.",
-  "help.session.alt":
-    "A MatchMark Elemzés panelje az exportáló- és importálógombokkal",
-  "help.session.imageTitle": "Elemzés mentése és visszaállítása",
-  "help.shortcuts.title": "7. Billentyűparancsok és gyors léptetés",
-  "help.shortcuts.intro":
-    "A billentyűparancsokkal kevesebbet kell egerezned, így a videóra figyelhetsz.",
-  "help.shortcuts.events":
-    "Az eseménygombokon látható billentyűparancsokat a Billentyűparancsok panelen szabhatod személyre.",
-  "help.forward": "Előre {seconds} s",
-  "help.rewind": "Vissza {seconds} s",
-  "help.saveCurrent": "Aktuális esemény mentése",
-  "help.saveAvailable":
-    "Az esemény részleteinek megadása után használható, amikor a Mentés gomb aktív.",
+  "help.players.alt": "A MatchMark Játékosok panelje az új játékos űrlapjával és a keret szerkesztő- és törlőgombjaival",
+  "help.tag.alt": "A MatchMark elemzőfelülete a videóval és a felső, bal és jobb oldali eseménysávokkal",
+  "help.review.alt": "A MatchMark Események panelje esemény- és játékosszűrőkkel, valamint a visszanézés gombjával",
+  "help.load.title": "Videó betöltése",
+  "help.load.description": "Válaszd az **{newAnalysis}** gombot, majd tölts be egy meccsvideót az eszközödről. Korábban mentett elemzéshez válaszd a **{loadAnalysis}** lehetőséget, a JSON-fájlt, majd az eredeti videót.",
+  "help.load.privacy": "A videó végig az eszközödön marad, nem töltődik fel szerverre.",
+  "help.players.title": "Játékosok hozzáadása",
+  "help.players.description": "A **{players}** menüben add hozzá azokat a játékosokat, akiket követni szeretnél. Később bármikor hozzáadhatsz új játékost, vagy módosíthatod a meglévőket.",
+  "help.tag.title": "Események tagelése",
+  "help.tag.description": "A videó nézése közben kattints a megfelelő eseményre, például **{pass}**, **{shot}**, **{dribble}** vagy **{tackle}**.",
+  "help.tag.details": "Válaszd ki a játékost, add meg a szükséges részleteket, majd mentsd az eseményt. A MatchMark az esemény kiválasztásakor rögzíti a videó aktuális időpontját.",
+  "help.review.title": "Események visszanézése",
+  "help.review.description": "A mentett események megjelennek az eseménylistában. Kattints egy eseményre, és a videó visszaugrik a hozzá tartozó pillanathoz.",
+  "help.review.mode": "Az **{events}** menüben szűrhetsz az eseményekre. A **{review}** nézetben az összes eseményt vagy csak a szűrt listát is átnézheted.",
+  "help.seek.title": "Gyors léptetés",
+  "help.seek.description": "A videóban a **2, 3 és 4** gombokkal gyorsan előreléphetsz. A **Shift** lenyomásával ugyanezekkel a gombokkal visszafelé léptethetsz.",
+  "help.seek.hint": "Ez különösen hasznos, ha egy jelenetet többször szeretnél megnézni.",
+  "help.save.title": "Mentés és folytatás",
+  "help.save.autosave": "Ha az automatikus mentés elérhető, a MatchMark munka közben automatikusan menti az elemzésedet a böngészőben.",
+  "help.save.export": "A **{save}** menüben JSON-fájlként is elmentheted az elemzést. Ez a fájl később másik gépen vagy böngészőben is betölthető.",
+  "help.save.continue": "Kilépés után a legutóbbi automatikus mentést a kezdőképernyőről folytathatod. A videófájlt újra ki kell választanod, mert a MatchMark magát a videót nem tárolja.",
   "screenshot.open": "Kép nagyítása: {title}",
   "screenshot.larger": "Nagyított kép: {title}",
   "screenshot.close": "Képelőnézet bezárása",
@@ -271,6 +234,4 @@ export const hu = {
     "A legutóbbi módosításaid nincsenek helyben mentve. JSON biztonsági másolat nélkül az elemzés elveszhet.",
   "exit.anyway": "Kilépés így is",
   "exit.finishing": "A helyi mentés befejezése…",
-  "help.session.exit":
-    "Kilépéskor a MatchMark JSON biztonsági másolatot készíthet, mielőtt visszatérsz a kezdőképernyőre. Válaszd a Mentés és kilépés, Kilépés mentés nélkül vagy Mégse gombot. Az automatikus visszaállítási másolat megmarad. A Mégse megtartja a befejezetlen eseményt; a jóváhagyott kilépés elveti.",
 } satisfies Record<TranslationKey, string>;

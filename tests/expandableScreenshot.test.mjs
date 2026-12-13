@@ -70,18 +70,26 @@ test("preview handlers stop keyboard/click propagation and cleanup closes withou
   assert.equal(s.h.listeners.size, 0);
 });
 
-test("all six help screenshots use ExpandableScreenshot with unique IDs, current sources and section labels", () => {
+test("all retained help screenshots use ExpandableScreenshot with unique IDs, current sources and section labels", () => {
   const h = createHarness(), ctx = h.context();
   const Help = h.load("src/components/HowToUsePanel.tsx").default;
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const tree = h.render(Help, { onClose() {} }, ctx);
   const screenshots = nodes(tree, n => n.type === Screenshot);
-  assert.deepEqual(screenshots.map(n => n.props.id), ["load-video", "tag-events", "assign-details", "review-events", "players", "session"]);
-  assert.deepEqual(screenshots.map(n => n.props.title), ["Load a video", "Tag match events", "Assign players and details", "Review your events", "Add or edit players", "Save, load and recover an analysis"]);
+  assert.deepEqual(screenshots.map(n => n.props.id), ["players", "tag-events", "review-events"]);
+  assert.deepEqual(screenshots.map(n => n.props.title), ["Add players", "Tag events", "Review events"]);
   const { howToUseScreenshots } = h.load("src/assets/how-to-use/screenshots.ts");
   for (const screenshot of screenshots) {
     assert.equal(screenshot.props.src, howToUseScreenshots[screenshot.props.id]);
     assert(screenshot.props.alt);
+    const previewCtx = h.context();
+    let preview = h.render(Screenshot, screenshot.props, previewCtx);
+    nodes(preview, n => n.type === "button")[0].props.onClick(); preview = h.render(Screenshot, screenshot.props, previewCtx);
+    const dialog = nodes(preview, n => n.type === "dialog")[0];
+    assert.equal(nodes(dialog, n => n.type === "img")[0].props.src, screenshot.props.src);
+    dialog.props.onCancel({ preventDefault() {}, stopPropagation() {} });
+    preview = h.render(Screenshot, screenshot.props, previewCtx);
+    assert.equal(nodes(preview, n => n.type === "dialog").length, 0); h.dispose(previewCtx);
   }
   assert.equal(nodes(tree, n => n.type === "img").length, 0);
   h.dispose(ctx);

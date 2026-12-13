@@ -27,7 +27,7 @@ test("Events / Players / Shortcuts / Session menu opens exclusive named panels a
   const s = setup();
   const menu = s.h.render(s.components.EventButtons, s.buttons());
   const controls = nodes(menu, n => n.props?.className === "analysis-controls")[0];
-  assert.deepEqual(nodes(controls, n => n.type === "button").map(text), ["Events", "Players", "Shortcuts", "Analysis", "Exit"]);
+  assert.deepEqual(nodes(controls, n => n.type === "button").map(text), ["Events", "Players", "Shortcuts", "Save", "Exit"]);
   assert.equal(nodes(menu, n => n.type === "button" && text(n) === "Settings").length, 0);
   for (const [name, open, ref, id] of [
     ["ShortcutsPanel", "onOpenShortcuts", "shortcutsButtonRef", "shortcuts-panel"],
