@@ -34,10 +34,16 @@ for (const language of ["en", "hu"]) test(`help explains landing entry, portable
   const copy = text(tree);
   assert.equal(nodes(tree, n => n.type === "h3").length, 6);
   assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), language === "hu"
-    ? ["1. Videó betöltése", "2. Játékosok hozzáadása", "3. Események tagelése", "4. Események visszanézése", "5. Gyors léptetés", "6. Mentés és folytatás"]
-    : ["1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Quick Seek", "6. Save and continue later"]);
+    ? ["1. Videó betöltése", "2. Játékosok hozzáadása", "3. Események tagelése", "4. Események visszanézése", "5. Mentés és folytatás", "6. Gyors léptetés"]
+    : ["1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Save and continue", "6. Quick Seek"]);
   const emphasis = nodes(tree, n => n.type === "strong").map(text);
-  for (const key of ["landing.select", "session.import", "nav.players", "nav.session", "events.pass", "events.shot", "events.dribble", "events.tackle"]) assert(emphasis.includes(t(key)), key);
+  for (const key of ["landing.select", "session.import", "nav.players", "nav.session", "nav.events", "review.label"]) assert(emphasis.includes(t(key)), key);
+  assert.equal(nodes(tree, n => n.props?.id === "how-to-use-intro").length, 0);
+  assert.equal(tree.props["aria-describedby"], undefined);
+  assert(copy.includes(language === "hu" ? "Ajánlott formátum: MP4 (H.264)." : "Recommended format: MP4 (H.264)."));
+  assert(nodes(tree, n => n.type === "section").every(section => nodes(section, n => n.type === "p").length === 1));
+  assert.equal(nodes(tree, n => n.type === "br").length, 0);
+  assert(copy.includes(language === "hu" ? "nem töltődik fel szerverre" : "never uploaded to a server"));
   assert(!copy.includes("**")); assert(!/\{\w+\}/.test(copy));
   for (const technical of ["IndexedDB", "schema", "recovery", "Munkamenet"]) assert(!copy.includes(technical));
   for (const obsolete of ["Resume analysis", "Change video", "Start fresh", "Previous session found", "Continue analysis", "Munkamenet"]) assert(!copy.includes(obsolete));
@@ -132,6 +138,9 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   assert.equal(nodes(app, node => node.type === components.LanguageSwitcher).length, 1);
   button(s.switcher(), language.toUpperCase()).props.onClick(); s.update(); update();
   assert.equal(s.value.language, language);
+  const landingCard = nodes(tree, n => n.props?.className === "video-picker panel")[0];
+  assert.equal(nodes(landingCard, n => n.type === "p").length, 0);
+  assert.equal(nodes(landingCard, n => n.props?.id === "video-format-hint").length, 0);
   nodes(tree, node => node.type === "input")[0].props.onChange({ currentTarget: {
     files: [{ name: "match.mp4", size: 12, type: "video/mp4" }], value: "",
   } }); update();
@@ -142,6 +151,8 @@ for (const language of ["en", "hu"]) test(`landing-only switcher selects ${langu
   assert(nodes(controls, node => node.props?.className === "event-action-label").some(node => text(node) === (language === "hu" ? "Passz" : "Pass")));
   assert(button(controls, language === "hu" ? "Játékosok" : "Players"));
   assert(button(controls, language === "hu" ? "Mentés" : "Save"));
+  assert(button(controls, language === "hu" ? "Gyorsbillentyűk" : "Shortcuts"));
+  assert(!button(controls, "Billentyűparancsok"));
   component("EventButtons").props.onSelect("custom"); update();
   component("EventForm").props.onSave(undefined, { type: "custom", description: "Unchanged user text" }); update();
   component("EventButtons").props.onOpenEvents(); update();
@@ -225,8 +236,8 @@ test("How to Use and screenshot preview localize text while retaining the same E
   let guide = h.render(Help, {}, ctx); assert(text(guide).includes("How to use MatchMark"));
   setLanguage(h, "hu"); guide = h.render(Help, {}, ctx);
   assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("Gyors léptetés"));
-  assert(text(guide).includes("6. Mentés és folytatás"));
-  assert(text(guide).includes("A Mentés menüben JSON-fájlként"));
+  assert(text(guide).includes("5. Mentés és folytatás"));
+  assert(text(guide).includes("A Mentés menüpont alatt külön JSON-fájlként"));
   assert(text(guide).includes("Korábbi elemzés betöltése"));
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const props = nodes(guide, n => n.type === Screenshot)[0].props;

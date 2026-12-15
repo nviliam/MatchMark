@@ -46,10 +46,10 @@ test("landing separates How to use from Select video and Import session, and res
   const input = nodes(tree, n => n.type === "input")[0];
   assert.equal(input.props.type, "file");
   assert.equal(input.props.accept, ".mp4,.webm,video/mp4,video/webm");
-  assert.equal(input.props["aria-describedby"], "video-format-hint");
+  assert.equal(input.props["aria-describedby"], undefined);
   assert(text(tree).includes("Choose a video to analyse"));
-  assert(text(tree).includes("Recommended format: MP4 (H.264)"));
-  assert(text(tree).includes("Your video stays on your device. It is never uploaded to the cloud."));
+  assert(!text(tree).includes("Recommended format: MP4 (H.264)"));
+  assert(!text(tree).includes("Your video stays on your device. It is never uploaded to the cloud."));
 
   const helpCtx = h.context();
   let help = h.render(Help, {}, helpCtx);
@@ -96,7 +96,8 @@ for (const action of ["Close", "Escape"]) test(`${action} closes the native help
   assert(modal.open); assert.equal(tree.type, "dialog");
   assert.equal(tree.props["aria-modal"], "true");
   assert.equal(tree.props["aria-labelledby"], "how-to-use-title");
-  assert.equal(tree.props["aria-describedby"], "how-to-use-intro");
+  assert.equal(tree.props["aria-describedby"], undefined);
+  assert.equal(nodes(tree, n => n.props?.id === "how-to-use-intro").length, 0);
   assert.equal(nodes(help, n => n.type === "button")[0].props["aria-controls"], tree.props.id);
   const close = nodes(tree, n => n.type === "button" && text(n) === "Close")[0];
   assert(close.props.autoFocus);
@@ -122,14 +123,15 @@ for (const action of ["Close", "Escape"]) test(`${action} closes the native help
 test("help has six numbered sections, short paragraphs and no separate keyboard or event-saving chapter", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), [
-    "1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Quick Seek", "6. Save and continue later",
+    "1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Save and continue", "6. Quick Seek",
   ]);
   const sections = nodes(tree, n => n.type === "section");
   assert.equal(sections.length, 6);
-  assert(sections.every(section => { const count = nodes(section, n => n.type === "p").length; return count >= 1 && count <= 3; }));
+  assert(sections.every(section => nodes(section, n => n.type === "p").length === 1));
+  assert.equal(nodes(tree, n => n.type === "br").length, 0);
   for (const obsolete of ["Save current event", "Current event saving", "Keyboard shortcuts", "IndexedDB", "schema", "recovery"]) assert(!text(tree).includes(obsolete));
   const seek = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-quick-seek")[0];
-  assert.deepEqual(nodes(seek, n => n.type === "strong").map(text), ["2, 3 and 4", "Shift"]);
+  assert.deepEqual(nodes(seek, n => n.type === "strong").map(text), ["2, 3 and 4", "Shift + 2–4"]);
   assert(text(seek).includes("move forward")); assert(text(seek).includes("move backwards"));
   assert.equal(nodes(tree, n => n.type === "input" || n.type === "video").length, 0);
   h.dispose(ctx);
@@ -138,9 +140,9 @@ test("help has six numbered sections, short paragraphs and no separate keyboard 
 test("save guide explains local autosave, portable JSON and selecting the original video again", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const save = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-save")[0];
-  assert.equal(nodes(save, n => n.type === "p").length, 3);
+  assert.equal(nodes(save, n => n.type === "p").length, 1);
   assert.deepEqual(nodes(save, n => n.type === "strong").map(text), ["Save"]);
-  for (const phrase of ["locally in your browser", "JSON file", "another browser or on another computer", "latest autosaved version from the start screen", "does not store the video"]) assert(text(save).includes(phrase));
+  for (const phrase of ["JSON file", "another browser or on another computer", "select the original video file", "events stored in the JSON file", "latest autosaved analysis from the start screen"]) assert(text(save).includes(phrase));
   assert.equal(nodes(save, n => n.type === "img").length, 0);
   h.dispose(ctx);
 });
@@ -149,10 +151,11 @@ test("player setup comes before tagging and event details stay in the tagging ch
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   const players = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-players")[0];
   assert.equal(text(nodes(players, n => n.type === "h3")[0]), "2. Add players");
-  assert(text(players).includes("add the players you want to track")); assert(text(players).includes("edit existing ones"));
+  assert(text(players).includes("add the players you want to analyse")); assert(text(players).includes("edit existing ones"));
   const tag = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-tag-events")[0];
-  assert.deepEqual(nodes(tag, n => n.type === "strong").map(text), ["Pass", "Shot", "Dribble", "Tackle"]);
-  assert(text(tag).includes("Choose the player, add any required details and save the event."));
+  assert(text(tag).includes("(or use a shortcut)"));
+  assert(text(tag).includes("Events can be edited or deleted later."));
+  assert(text(tag).includes("Add the details, assign a player, then save the event."));
   assert(text(tag).includes("when you select the event"));
   h.dispose(ctx);
 });

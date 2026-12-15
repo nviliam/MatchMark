@@ -1,6 +1,6 @@
 # How to Use screenshot audit
 
-The guide has six short chapters: Load a video, Add players, Tag events, Review events, Quick Seek, Save and continue later. Only the player, tagging and review chapters need images. The existing ExpandableScreenshot thumbnail/native-dialog preview and its focus/Close/Escape behavior remain unchanged.
+The guide has six short chapters: Load a video, Add players, Tag events, Review events, Save and continue, Quick Seek. Only the player, tagging and review chapters need images. The existing ExpandableScreenshot thumbnail/native-dialog preview and its focus/Close/Escape behavior remain unchanged.
 
 | Asset | Guide usage | Manual capture requirement |
 | --- | --- | --- |

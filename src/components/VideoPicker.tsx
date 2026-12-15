@@ -19,17 +19,15 @@ export default function VideoPicker({ isPreparingVideo = false, onSelectVideo, o
       <div className="video-picker panel">
         <div className="video-picker-copy">
           <h2>{t("landing.choose")}</h2>
-          <p className="privacy-note" id="video-format-hint">{t("landing.format")}</p>
         </div>
         <div className="video-picker-actions">
           <label className="file-button button-primary">
             <span>{t("landing.select")}</span>
-            <input type="file" accept={VIDEO_FILE_ACCEPT} aria-describedby="video-format-hint"
+            <input type="file" accept={VIDEO_FILE_ACCEPT}
               aria-label={t("landing.select")} onChange={onSelectVideo} />
           </label>
           {!isPreparingVideo && <SessionImport onImport={onImportSession} />}
         </div>
-        <p className="privacy-note">{t("landing.privacy")}</p>
       </div>
     </>
   );

@@ -87,20 +87,6 @@
   overflow-wrap: anywhere;
 }
 
-.video-picker-copy > p:empty {
-  display: none;
-}
-
-.video-picker-copy > h2 + p,
-.video-picker-copy > p + p {
-  margin-top: var(--space-2);
-}
-
-.privacy-note {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
 .video-picker .file-button {
   border-color: var(--accent);
   background: var(--primary-fill);

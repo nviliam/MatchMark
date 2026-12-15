@@ -23,8 +23,8 @@ test("default picker preserves landing copy, help placement, file attributes and
   const picker = nodes(s.tree, node => node.props?.className === "video-picker panel")[0];
   assert(picker);
   assert(text(s.tree).includes("Choose a video to analyse"));
-  assert(text(s.tree).includes("Recommended format: MP4 (H.264)"));
-  assert(text(s.tree).includes("Your video stays on your device. It is never uploaded to the cloud."));
+  assert(!text(s.tree).includes("Recommended format: MP4 (H.264)"));
+  assert(!text(s.tree).includes("Your video stays on your device. It is never uploaded to the cloud."));
   const help = nodes(s.tree, node => node.props?.className === "landing-help")[0];
   assert.equal(nodes(help, node => node.type === s.Help).length, 1);
   const actions = nodes(picker, node => node.props?.className === "video-picker-actions")[0];
@@ -35,7 +35,7 @@ test("default picker preserves landing copy, help placement, file attributes and
   assert.equal(choices[1].type, s.Import);
   const input = nodes(choices[0], node => node.type === "input")[0];
   assert.equal(input.props.accept, ".mp4,.webm,video/mp4,video/webm");
-  assert.equal(input.props["aria-describedby"], "video-format-hint");
+  assert.equal(input.props["aria-describedby"], undefined);
   const event = { currentTarget: { files: [{ name: "match.mp4" }], value: "match.mp4" } };
   input.props.onChange(event);
   assert.equal(s.calls[0][1], event);

@@ -22,23 +22,24 @@ const createSteps = (t: Translate): readonly {
   screenshot?: { id: HowToUseScreenshotId; alt: string };
 }[] => [
   { id: "load-video", title: t("help.load.title"), paragraphs: [
-    t("help.load.description", { newAnalysis: t("landing.select"), loadAnalysis: t("session.import") }),
+    t("help.load.description", { newAnalysis: t("landing.select") }),
+    t("help.load.saved", { loadAnalysis: t("session.import") }),
     t("help.load.privacy"),
   ] },
   { id: "players", title: t("help.players.title"), paragraphs: [
     t("help.players.description", { players: t("nav.players") }),
   ], screenshot: { id: "players", alt: t("help.players.alt") } },
   { id: "tag-events", title: t("help.tag.title"), paragraphs: [
-    t("help.tag.description", { pass: t("events.pass"), shot: t("events.shot"), dribble: t("events.dribble"), tackle: t("events.tackle") }),
-    t("help.tag.details"),
+    t("help.tag.description"), t("help.tag.details"), t("help.tag.edit"),
   ], screenshot: { id: "tag-events", alt: t("help.tag.alt") } },
   { id: "review-events", title: t("help.review.title"), paragraphs: [
-    t("help.review.description"), t("help.review.mode", { events: t("nav.events"), review: t("review.label") }),
+    t("help.review.description", { events: t("nav.events") }), t("help.review.mode"),
+    t("help.review.selection", { review: t("review.label") }),
   ], screenshot: { id: "review-events", alt: t("help.review.alt") } },
-  { id: "quick-seek", title: t("help.seek.title"), paragraphs: [t("help.seek.description"), t("help.seek.hint")] },
   { id: "save", title: t("help.save.title"), paragraphs: [
-    t("help.save.autosave"), t("help.save.export", { save: t("nav.session") }), t("help.save.continue"),
+    t("help.save.export", { save: t("nav.session") }), t("help.save.video"), t("help.save.autosave"),
   ] },
+  { id: "quick-seek", title: t("help.seek.title"), paragraphs: [t("help.seek.description"), t("help.seek.backwards")] },
 ];
 
 export default function HowToUsePanel({ onClose }: Props) {
@@ -68,7 +69,6 @@ export default function HowToUsePanel({ onClose }: Props) {
       ref={dialogRef}
       aria-modal="true"
       aria-labelledby="how-to-use-title"
-      aria-describedby="how-to-use-intro"
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -77,10 +77,7 @@ export default function HowToUsePanel({ onClose }: Props) {
       onClick={(event) => event.stopPropagation()}
     >
       <header className="how-to-use-header">
-        <div>
-          <h2 id="how-to-use-title">{t("help.title")}</h2>
-          <p id="how-to-use-intro">{t("help.intro")}</p>
-        </div>
+        <h2 id="how-to-use-title">{t("help.title")}</h2>
         <button
           className="how-to-use-close"
           type="button"
@@ -99,7 +96,7 @@ export default function HowToUsePanel({ onClose }: Props) {
             key={step.id} aria-labelledby={`how-to-use-${step.id}`}>
             <div>
               <h3 id={`how-to-use-${step.id}`}>{index + 1}. {step.title}</h3>
-              {step.paragraphs.map((paragraph, paragraphIndex) => <p key={paragraphIndex}>{emphasize(paragraph)}</p>)}
+              <p>{emphasize(step.paragraphs.join(" "))}</p>
             </div>
             {step.screenshot && <ExpandableScreenshot id={step.screenshot.id}
               src={howToUseScreenshots[step.screenshot.id]} alt={step.screenshot.alt} title={step.title} />}
