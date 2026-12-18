@@ -146,7 +146,11 @@ for (const language of ["en", "hu"]) for (const action of ["cancel", "without", 
   ctx.refs[0] = { current: modal }; ctx.refs[1] = { current: { focus() { focused++; } } };
   const tree = s.h.render(s.h.load("src/components/ExitAnalysisDialog.tsx").default, s.component("ExitAnalysisDialog").props, ctx);
   assert(modal.open); assert.equal(focused, 1); assert.equal(tree.props["aria-modal"], "true");
-  assert.deepEqual(nodes(tree, n => n.type === "button").map(text), [t("exit.export"), t("exit.without"), t("common.cancel")]);
+  assert.deepEqual(nodes(tree, n => n.type === "button").map(text), language === "en"
+    ? ["Save and exit", "Exit without JSON backup", "Cancel"]
+    : ["Mentés és kilépés", "Kilépés mentés nélkül", "Mégse"]);
+  assert(!/export/i.test(text(tree)));
+  if (language === "en") assert(text(tree).includes("Would you like to save a JSON backup of your analysis before leaving?"));
   assert.equal(button(tree, t("common.cancel")).props.autoFocus, true);
   assert(nodes(tree, n => n.props?.id === tree.props["aria-labelledby"])[0]);
   assert(nodes(tree, n => n.props?.id === tree.props["aria-describedby"])[0]);
@@ -200,7 +204,7 @@ for (const next of ["retry", "cancel", "without"]) test(`export failure keeps vi
   let downloads = 0; s.h.load("src/utils/session.ts").downloadSession = () => { downloads++; throw Error("raw download error"); };
   openExit(s); await confirmLeaving(s, true);
   assert(s.active); assert(s.component("EventForm")); assert.equal(s.video().props.src, video.props.src); assert.equal(s.released.length, released);
-  assert(text(exitDialog(s)).includes("The analysis could not be exported. Please try again.")); assert(!text(exitDialog(s)).includes("raw download error"));
+  assert(text(exitDialog(s)).includes("The JSON backup could not be saved. Please try again.")); assert(!text(exitDialog(s)).includes("raw download error"));
   assert.deepEqual(s.domain, before); assert.deepEqual(s.store.record, record);
   if (next === "cancel") { s.component("ExitAnalysisDialog").props.onCancel(); s.update(); assert(s.active); assert(s.component("EventForm")); }
   else { s.h.load("src/utils/session.ts").downloadSession = () => downloads++; await confirmLeaving(s, next === "retry"); assert(!s.active); }

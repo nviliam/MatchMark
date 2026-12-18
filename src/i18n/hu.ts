@@ -140,7 +140,7 @@ export const hu = {
   "session.export": "Elemzés mentése",
   "session.import": "Korábbi elemzés betöltése",
   "session.exportError":
-    "Az elemzés exportálása sikertelen. Próbáld újra. A jelenlegi munkád változatlan.",
+    "Az elemzés mentése sikertelen. Próbáld újra. A jelenlegi munkád változatlan.",
   "import.input": "Elemzés betöltése JSON-fájlból",
   "import.reading": "Elemzés betöltése…",
   "recovery.checking": "Mentett elemzés keresése...",
@@ -228,7 +228,7 @@ export const hu = {
   "exit.export": "Mentés és kilépés",
   "exit.without": "Kilépés mentés nélkül",
   "exit.draft": "A félkész esemény kilépéskor elvész.",
-  "exit.exportError": "Az elemzés nem exportálható. Próbáld újra.",
+  "exit.exportError": "A JSON biztonsági másolat nem menthető. Próbáld újra.",
   "exit.unsaved":
     "A legutóbbi módosításaid nincsenek helyben mentve. JSON biztonsági másolat nélkül az elemzés elveszhet.",
   "exit.anyway": "Kilépés így is",

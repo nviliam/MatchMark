@@ -33,9 +33,9 @@ All types require a player except Custom, which allows an unassigned note. Event
 - **New analysis:** choose New analysis → local video → analysis opens.
 - **Load analysis:** choose Load analysis → JSON → original video → analysis opens automatically when the video matches. A mismatch offers Choose another video or Use this video anyway.
 - **Recovery:** Latest autosaved analysis → Continue → original video → analysis. The landing card shows the saved time and video filename. Discard requires confirmation.
-- **Exit:** Export and exit, Exit without exporting, or Cancel. Confirmed Exit settles pending autosave and returns directly to landing; Cancel keeps unfinished events. Confirmed Exit discards unfinished events and keeps local recovery. If local saving fails, leaving without JSON requires explicit Exit anyway acceptance.
+- **Exit:** Save and exit, Exit without JSON backup, or Cancel. Confirmed Exit settles pending autosave and returns directly to landing; Cancel keeps unfinished events. Confirmed Exit discards unfinished events and keeps local recovery. If local saving fails, leaving without JSON requires explicit Exit anyway acceptance.
 
-The active **Save** panel (**Mentés** in Hungarian) contains **Autosave** status and **Export analysis**. Loading JSON is available only on the landing. JSON contains committed events, players, video metadata and ID allocators, never video bytes. Metadata comparison is a matching hint, not proof of identity.
+The active **Save** panel (**Mentés** in Hungarian) contains **Autosave** status and **Save analysis**. Loading JSON is available only on the landing. JSON contains committed events, players, video metadata and ID allocators, never video bytes. Metadata comparison is a matching hint, not proof of identity.
 
 Recovery is local to the same browser, profile and site. It contains committed analysis data and metadata, never the video, drafts, unsaved edits or playback position. Select the original video again to continue. Browser storage may be cleared or evicted; JSON is the portable backup.
 

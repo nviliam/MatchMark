@@ -9,7 +9,7 @@ The guide has six short chapters: Load a video, Add players, Tag events, Review 
 | `review-events.png` | Retained for Review events: filters, saved events and the Review launcher remain useful. This is not active Review mode. | Recapture before release with Save in the navigation. |
 | `load-video.png` | Removed from the manifest and guide; old landing is misleading. Text is sufficient for loading. | Optional replacement: current New analysis / Load analysis landing, EN/HU and How to Use. |
 | `assign-details.png` | No longer needed as a separate guide image/chapter. The tagging chapter explains player/details selection. | No separate replacement required. |
-| `session.png` | Removed from the manifest and guide; old export/import controls no longer match the UI. | Optional replacement: current Save panel, Autosave status and Export analysis, with no load/import control. |
+| `session.png` | Removed from the manifest and guide; old export/import controls no longer match the UI. | Optional replacement: current Save panel, Autosave status and Save analysis, with no load/import control. |
 
 The three retained assets were visually inspected: their highlighted subject remains useful, but all still show the historical Session navigation label. Their current alt text describes the actual subject; do not claim that the images already show Save.
 

@@ -1093,7 +1093,7 @@ a most kibővített panelre.
       Save, load and recover an analysis; Keyboard shortcuts and Quick Seek.
 - [x] A Players blokk bemutatja a roster játékosainak hozzáadását, szerkesztését,
       törlését és későbbi eventekhez rendelését.
-- [x] Az Analysis blokk bemutatja az Analysis → Export analysis JSON-backupot, a landing Load analysis → JSON → eredeti videó folyamatát, a helyi recovery Continue lépését és az Exit három választását. A videó nincs sem a JSON-ban, sem a recoveryben. Cancel megőrzi a draftot; jóváhagyott Exit elveti, de a recoveryt megtartja.
+- [x] A mentésről szóló rész bemutatja a Save → Save analysis JSON-backupot, a landing Load analysis → JSON → eredeti videó folyamatát, a helyi recovery Continue lépését és az Exit három választását. A videó nincs sem a JSON-ban, sem a recoveryben. Cancel megőrzi a draftot; jóváhagyott Exit elveti, de a recoveryt megtartja.
 - [x] Hat valódi, lokális screenshot a `src/assets/how-to-use/` mappában:
       `load-video.png`, `tag-events.png`, `assign-details.png`, `review-events.png`,
       `players.png`, `session.png`. A manifest mind a hatot használja; nincs aktív

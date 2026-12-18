@@ -45,12 +45,17 @@ for (const language of ["en", "hu"]) test(`help explains landing entry, portable
   assert.equal(nodes(tree, n => n.type === "br").length, 0);
   assert(copy.includes(language === "hu" ? "nem töltődik fel szerverre" : "never uploaded to a server"));
   assert(!copy.includes("**")); assert(!/\{\w+\}/.test(copy));
+  assert(!/export/i.test(copy));
+  if (language === "en") assert(copy.includes("Under Save, you can save your current analysis as a separate JSON file."));
   for (const technical of ["IndexedDB", "schema", "recovery", "Munkamenet"]) assert(!copy.includes(technical));
   for (const obsolete of ["Resume analysis", "Change video", "Start fresh", "Previous session found", "Continue analysis", "Munkamenet"]) assert(!copy.includes(obsolete));
 });
 
 test("translation contract covers both languages, interpolation and every domain type/option without translating IDs", async () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(hu).sort());
+  for (const [language, dictionary] of Object.entries({ en, hu })) {
+    for (const [key, value] of Object.entries(dictionary)) assert(!/export/i.test(value), `${language}: obsolete copy in ${key}`);
+  }
   for (const language of ["en", "hu"]) {
     const t = createTranslator(language);
     assert.equal(t("session.savedAt", { time: "16:42" }), language === "hu" ? "Helyben elmentve: 16:42" : "Saved locally at 16:42");
@@ -212,6 +217,18 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   const status = h.render(Session, { autosave: { state: "saved", savedAt: "2026-12-01T10:00:00Z" }, exportError: "" });
   assert.equal(text(nodes(status, n => n.type === "h2")[0]), "Mentés");
   assert(text(status).includes("Helyben elmentve:")); assert(button(status, "Elemzés mentése"));
+  for (const language of ["en", "hu"]) {
+    setLanguage(h, language);
+    const failed = h.render(Session, { autosave: { state: "unavailable" },
+      exportError: "Session export failed. Please try again. Your current work is unchanged." });
+    assert(button(failed, language === "en" ? "Save analysis" : "Elemzés mentése"));
+    assert.equal(text(nodes(failed, n => n.type === "h2")[0]), language === "en" ? "Save" : "Mentés");
+    assert(text(failed).includes(language === "en" ? "The JSON file could not be saved." : "Az elemzés mentése sikertelen."));
+    assert(!/export/i.test(text(failed)));
+    for (const node of nodes(failed, n => n.props?.["aria-label"] || n.props?.title)) {
+      assert(!/export/i.test(`${node.props["aria-label"] ?? ""} ${node.props.title ?? ""}`));
+    }
+  }
   const Import = h.load("src/components/SessionImport.tsx").default, ctx = h.context(); let tree = h.render(Import, {}, ctx);
   assert(button(tree, "Korábbi elemzés betöltése"));
   assert.equal(nodes(tree, n => n.type === "input")[0].props["aria-label"], "Elemzés betöltése JSON-fájlból");

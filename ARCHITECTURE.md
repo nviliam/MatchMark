@@ -181,7 +181,7 @@ The video File, Blob, binary, filesystem path and Object URL are never persisted
 
 ## Exit Lifecycle
 
-The main Exit opens `ExitAnalysisDialog`, a named native modal offering Export and exit, Exit without exporting and Cancel. It pauses playback and initially focuses Cancel, while keeping the current video, domain, event draft, filters and overlays intact. Pending EventForm create/edit state adds an unfinished-event warning. Review's Exit Review remains a separate action that only closes Review.
+The main Exit opens `ExitAnalysisDialog`, a named native modal offering Save and exit, Exit without JSON backup and Cancel. It pauses playback and initially focuses Cancel, while keeping the current video, domain, event draft, filters and overlays intact. Pending EventForm create/edit state adds an unfinished-event warning. Review's Exit Review remains a separate action that only closes Review.
 
 `exportCurrentAnalysis()` in VideoPlayer has no panel-open guard and returns whether canonical JSON download initiation succeeded. Both the Session panel and Exit use it, with the same snapshot, serializer, filename and download helper. It exports committed events only. An export error leaves the dialog, video, draft and recovery intact, with retry, Cancel and exit-without-export available. Download initiation does not prove that the browser ultimately saved the file.
 

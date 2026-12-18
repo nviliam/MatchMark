@@ -268,7 +268,7 @@ test("normal playback failure autosaves cleared history while retaining session 
   b.component("EventForm").props.onSave(undefined, { type: "custom", description: "Still works" }); b.update();
   b.component("EventButtons").props.onOpenSession(); b.update();
   const panel = b.h.render(b.components.SessionPanel, b.component("SessionPanel").props);
-  assert(text(panel).includes("Autosave unavailable")); assert(text(panel).includes("Use Export analysis to create a manual backup."));
+  assert(text(panel).includes("Autosave unavailable")); assert(text(panel).includes("Use Save analysis to create a manual backup."));
   let exported; b.h.load("src/utils/session.ts").downloadSession = value => exported = value;
   b.component("SessionPanel").props.onExportSession(); assert.equal(exported.events[0].description, "Still works");
   b.h.dispose(b.ctx);
