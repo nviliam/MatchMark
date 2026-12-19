@@ -143,7 +143,7 @@ test("save guide explains local autosave, portable JSON and selecting the origin
   assert.equal(nodes(save, n => n.type === "p").length, 1);
   assert.deepEqual(nodes(save, n => n.type === "strong").map(text), ["Save"]);
   for (const phrase of ["JSON file", "another browser or on another computer", "select the original video file", "events stored in the JSON file", "latest autosaved analysis from the start screen"]) assert(text(save).includes(phrase));
-  assert.equal(nodes(save, n => n.type === "img").length, 0);
+  assert.equal(nodes(save, n => n.type === "img")[0].props.src, "/src/assets/how-to-use/05_eng.png");
   h.dispose(ctx);
 });
 
@@ -160,10 +160,19 @@ test("player setup comes before tagging and event details stay in the tagging ch
   h.dispose(ctx);
 });
 
-test("only three useful screenshots render in guide order; text-only chapters have no image slots", () => {
-  const h = createHarness(), { tree, ctx } = mountPanel(h);
+for (const language of ["en", "hu"]) test(`five chapter screenshots follow the ${language} language and Quick Seek stays text-only`, () => {
+  const h = createHarness();
+  h.provide(h.load("src/i18n/context.ts").TranslationContext,
+    { language, t: h.load("src/i18n/translations.ts").createTranslator(language) });
+  const { tree, ctx } = mountPanel(h);
   const images = nodes(tree, n => n.type === "img");
-  assert.deepEqual(images.map(image => image.props.src), ["/src/assets/how-to-use/players.png", "/src/assets/how-to-use/tag-events.png", "/src/assets/how-to-use/review-events.png"]);
+  assert.deepEqual(images.map(image => image.props.src), [1, 2, 3, 4, 5].map(i => `/src/assets/how-to-use/0${i}_${language === "hu" ? "hun" : "eng"}.png`));
+  const sections = nodes(tree, n => n.type === "section");
+  for (let i = 0; i < 5; i++) {
+    assert.equal(nodes(sections[i], n => n.type === "img")[0].props.src, images[i].props.src);
+    assert.equal(sections[i].props.children[1].type, "figure");
+  }
+  assert.equal(nodes(sections[5], n => n.type === "figure" || n.type === "img").length, 0);
   assert.equal(nodes(tree, n => n.type === "figcaption").length, 0);
   assert(images.every(image => image.props.alt && image.props.loading === "lazy" && image.props.decoding === "async"));
   h.dispose(ctx);
@@ -172,18 +181,18 @@ test("only three useful screenshots render in guide order; text-only chapters ha
 test("missing retained screenshots show honest fallback slots without broken images", () => {
   const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts")) ? "export const howToUseScreenshots = {};" : source);
   const { tree, ctx, modal } = mountPanel(h);
-  assert.equal(nodes(tree, n => n.type === "figure").length, 3);
+  assert.equal(nodes(tree, n => n.type === "figure").length, 5);
   assert.equal(nodes(tree, n => n.type === "img").length, 0);
-  assert.equal(nodes(tree, n => n.type === "figcaption" && text(n).includes("Screenshot to be added.")).length, 3);
+  assert.equal(nodes(tree, n => n.type === "figcaption" && text(n).includes("Screenshot to be added.")).length, 5);
   assert(modal.open); h.dispose(ctx); assert(!modal.open); assert.equal(h.listeners.size, 0);
 });
 
 test("a partial manifest retains descriptive alt text and fallbacks only for the selected screenshots", () => {
-  const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts")) ? 'export const howToUseScreenshots = {"review-events": "/assets/review-events-test.png"};' : source);
+  const h = createHarness((source, filename) => filename.endsWith(path.join("how-to-use", "screenshots.ts")) ? 'export const howToUseScreenshots = {en: {"review-events": "/assets/test-review.png"}};' : source);
   const { tree, ctx } = mountPanel(h);
   const images = nodes(tree, n => n.type === "img");
-  assert.deepEqual(images.map(image => image.props.src), ["/assets/review-events-test.png"]);
-  assert.equal(images[0].props.alt, "MatchMark Events panel with event and player filters and the Review events button");
-  assert.equal(nodes(tree, n => n.type === "figcaption").length, 2);
+  assert.deepEqual(images.map(image => image.props.src), ["/assets/test-review.png"]);
+  assert.equal(images[0].props.alt, "Reviewing and filtering events");
+  assert.equal(nodes(tree, n => n.type === "figcaption").length, 4);
   h.dispose(ctx);
 });

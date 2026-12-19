@@ -93,7 +93,7 @@ body:has(.how-to-use-panel[open]) {
 }
 .how-to-use-step {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 20px;
   padding-block: 20px;

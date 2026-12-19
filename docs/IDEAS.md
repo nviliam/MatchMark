@@ -28,7 +28,7 @@ A Phase A–C implementáció a develop branchen van. A Phase D cleanup és doku
 - [x] Phase C: Exit analysis → Mentés és kilépés / Kilépés mentés nélkül / Mégse; függő autosave rendezése, közvetlen landing, recovery megőrzése.
 - [x] Phase D: régi recovery komponens, privát kulcsok és teszt eltávolítása; közös dialog CSS megtartása semleges néven; EN/HU útmutató, README, ARCHITECTURE és roadmap igazítása.
 - [x] Screenshot követelmények dokumentálása; PNG nem változott, új képre nincs import.
-- [ ] Manuális screenshot újrafelvétel: load-video.png és session.png. Javasolt új képek: recovery.png és exit-analysis.png.
+- [x] Az 1–5. help fejezethez lokalizált PNG képpárok bekötve: 01–05_hun / 01–05_eng. A 6. fejezet szöveges.
 - [ ] Teljes manuális browser QA: média, IndexedDB, hibák, fókusz, billentyűzet, EN/HU, ~375px.
 
 Jelenlegi belépési utak: Új elemzés → videó → elemzés; Elemzés betöltése → JSON → videó → elemzés; Legutóbb automatikusan mentett elemzés → Folytatás → videó → elemzés.
@@ -1094,13 +1094,7 @@ a most kibővített panelre.
 - [x] A Players blokk bemutatja a roster játékosainak hozzáadását, szerkesztését,
       törlését és későbbi eventekhez rendelését.
 - [x] A mentésről szóló rész bemutatja a Save → Save analysis JSON-backupot, a landing Load analysis → JSON → eredeti videó folyamatát, a helyi recovery Continue lépését és az Exit három választását. A videó nincs sem a JSON-ban, sem a recoveryben. Cancel megőrzi a draftot; jóváhagyott Exit elveti, de a recoveryt megtartja.
-- [x] Hat valódi, lokális screenshot a `src/assets/how-to-use/` mappában:
-      `load-video.png`, `tag-events.png`, `assign-details.png`, `review-events.png`,
-      `players.png`, `session.png`. A manifest mind a hatot használja; nincs aktív
-      placeholder vagy remote image request. A két új kép a Players és Session
-      panelt mutatja, a meglévő képekkel azonos layouttal és képsarkítással.
-      A `review-events.png` az Events filtereket és a Review indítását mutatja,
-      nem az aktív Review módot; az alt szöveg ezt írja le.
+- [x] Tíz lokális PNG screenshot az 1–5. fejezethez, EN/HU párokban, 01–05_eng és 01–05_hun néven. A képek a szöveg alatt jelennek meg, a 6. fejezet szöveges. A meglévő lightbox marad.
 - [x] Reszponzív, eredeti képarányú, lazy loadinggal betöltődő képek;
       a fájlnevek és cseréjük az assetmappa README-jében dokumentálva.
 - [x] Keyboard shortcuts and Quick Seek blokk keycap badge-ekkel:
@@ -1160,8 +1154,8 @@ tesztszám a történeti v1 release-hez tartozik.
 - [ ] Manuális EN/HU browser QA: landing/refresh, aktív tagging, Players validation,
       Review/filterek, Session/export/import, recovery/reattach, help/preview,
       keskeny viewport és keyboard/fókusz. Böngésző nem volt elérhető az automatizált ellenőrzéshez.
-- Korlát: **The How to Use screenshots remain English-only.** Magyar screenshotok
-  nem készültek; a korábbi `session.png` manuális újrafelvétele továbbra is külön feladat.
+- A korábbi angol-only screenshot korlát megszűnt: az 1–5. fejezethez EN/HU
+  képpárok készültek; a natív lightbox billentyűzet-/fókusz-QA továbbra is külön feladat.
 
 ### 11. Tartós adatmentés – implementált local-first alap
 

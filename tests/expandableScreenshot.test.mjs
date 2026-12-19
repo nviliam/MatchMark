@@ -8,7 +8,7 @@ import { createHarness, nodes, text } from "./helpers/componentHarness.mjs";
 function setup() {
   const h = createHarness(), ctx = h.context(), calls = [];
   const Component = h.load("src/components/ExpandableScreenshot.tsx").default;
-  const props = { id: "players", src: "/players.png", alt: "Players panel", title: "Add or edit players" };
+  const props = { id: "players", src: "/test-preview.png", alt: "Players panel", title: "Add or edit players" };
   const modal = { open: false,
     showModal() { this.open = true; calls.push("show preview"); },
     close() { this.open = false; calls.push("close preview"); },
@@ -76,11 +76,11 @@ test("all retained help screenshots use ExpandableScreenshot with unique IDs, cu
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const tree = h.render(Help, { onClose() {} }, ctx);
   const screenshots = nodes(tree, n => n.type === Screenshot);
-  assert.deepEqual(screenshots.map(n => n.props.id), ["players", "tag-events", "review-events"]);
-  assert.deepEqual(screenshots.map(n => n.props.title), ["Add players", "Tag events", "Review events"]);
+  assert.deepEqual(screenshots.map(n => n.props.id), ["load-video", "players", "tag-events", "review-events", "save"]);
+  assert.deepEqual(screenshots.map(n => n.props.title), ["Load a video", "Add players", "Tag events", "Review events", "Save and continue"]);
   const { howToUseScreenshots } = h.load("src/assets/how-to-use/screenshots.ts");
   for (const screenshot of screenshots) {
-    assert.equal(screenshot.props.src, howToUseScreenshots[screenshot.props.id]);
+    assert.equal(screenshot.props.src, howToUseScreenshots.en[screenshot.props.id]);
     assert(screenshot.props.alt);
     const previewCtx = h.context();
     let preview = h.render(Screenshot, screenshot.props, previewCtx);

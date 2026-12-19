@@ -47,7 +47,7 @@ See the [screenshot recapture requirements](src/assets/how-to-use/README.md) bef
 
 Use **EN | HU** in the landing header before loading a video, or when returning to the landing view. Analysis and Review use the selected language without showing the switcher. English is used until you explicitly select Hungarian; browser language is not detected. The `matchmark-language` localStorage preference falls back to English if missing, invalid or unreadable.
 
-Event IDs, outcomes, subtypes, player names and user-entered descriptions are not translated. JSON export/import and IndexedDB recovery remain language-independent; changing language does not trigger a session autosave. The How to Use screenshots remain English-only; their surrounding text, alt descriptions and image-preview controls follow the selected language.
+Event IDs, outcomes, subtypes, player names and user-entered descriptions are not translated. JSON export/import and IndexedDB recovery remain language-independent; changing language does not trigger a session autosave. The How to Use screenshots, alt descriptions and image-preview controls follow the selected EN/HU language.
 
 ## Tech Stack
 
@@ -102,11 +102,11 @@ Annotated screenshots from the in-app guide:
 
 **Tagging workspace and event-specific details**
 
-![MatchMark tagging workspace with event rails and Pass subtype options](src/assets/how-to-use/tag-events.png)
+![MatchMark tagging workspace with event rails and Pass subtype options](src/assets/how-to-use/03_eng.png)
 
 **Events panel: filtering, saved timestamps and the entry point to Review**
 
-![MatchMark Events panel with event-type and player filters, saved events and the Review events button](src/assets/how-to-use/review-events.png)
+![MatchMark Events panel with event-type and player filters, saved events and the Review events button](src/assets/how-to-use/04_eng.png)
 
 ## Running Locally
 

@@ -248,7 +248,7 @@ test("Session status, code-based import errors, recovery and reattachment are lo
   assert(button(reattach, "Videó kiválasztása")); assert.equal(nodes(reattach, n => n.type === "input")[0].props["aria-label"], "Eredeti videó kiválasztása");
 });
 
-test("How to Use and screenshot preview localize text while retaining the same English image assets and open state", async () => {
+test("How to Use and an open screenshot preview switch to the matching localized assets", async () => {
   const h = createHarness(), ctx = h.context(), Help = h.load("src/components/HowToUsePanel.tsx").default;
   let guide = h.render(Help, {}, ctx); assert(text(guide).includes("How to use MatchMark"));
   setLanguage(h, "hu"); guide = h.render(Help, {}, ctx);
@@ -258,7 +258,7 @@ test("How to Use and screenshot preview localize text while retaining the same E
   assert(text(guide).includes("Korábbi elemzés betöltése"));
   const Screenshot = h.load("src/components/ExpandableScreenshot.tsx").default;
   const props = nodes(guide, n => n.type === Screenshot)[0].props;
-  assert.equal(props.src, "/src/assets/how-to-use/players.png"); assert(props.alt.includes("Játékosok"));
+  assert.equal(props.src, "/src/assets/how-to-use/01_hun.png"); assert(props.alt.includes("kezdőképernyője"));
   const previewCtx = h.context(); let preview = h.render(Screenshot, props, previewCtx);
   nodes(preview, n => n.type === "button")[0].props.onClick(); preview = h.render(Screenshot, props, previewCtx);
   assert.equal(nodes(preview, n => n.type === "dialog").length, 1); assert(button(preview, "Bezárás"));
@@ -266,8 +266,11 @@ test("How to Use and screenshot preview localize text while retaining the same E
   const englishProps = nodes(guide, n => n.type === Screenshot)[0].props;
   preview = h.render(Screenshot, englishProps, previewCtx);
   assert.equal(nodes(preview, n => n.type === "dialog").length, 1);
-  assert.equal(nodes(preview, n => n.type === "dialog")[0].props["aria-label"], "Larger image: Add players");
-  assert.equal(englishProps.src, props.src); h.dispose(ctx); h.dispose(previewCtx);
+  assert.equal(nodes(preview, n => n.type === "dialog")[0].props["aria-label"], "Larger image: Load a video");
+  assert.equal(englishProps.src, "/src/assets/how-to-use/01_eng.png");
+  assert.notEqual(englishProps.src, props.src);
+  assert.equal(nodes(preview, n => n.type === "dialog")[0].props["aria-label"], "Larger image: Load a video");
+  assert.equal(nodes(nodes(preview, n => n.type === "dialog")[0], n => n.type === "img")[0].props.src, englishProps.src); h.dispose(ctx); h.dispose(previewCtx);
 });
 
 function workspace(store, language = "en") {

@@ -25,7 +25,7 @@ const createSteps = (t: Translate): readonly {
     t("help.load.description", { newAnalysis: t("landing.select") }),
     t("help.load.saved", { loadAnalysis: t("session.import") }),
     t("help.load.privacy"),
-  ] },
+  ], screenshot: { id: "load-video", alt: t("help.load.alt") } },
   { id: "players", title: t("help.players.title"), paragraphs: [
     t("help.players.description", { players: t("nav.players") }),
   ], screenshot: { id: "players", alt: t("help.players.alt") } },
@@ -38,12 +38,12 @@ const createSteps = (t: Translate): readonly {
   ], screenshot: { id: "review-events", alt: t("help.review.alt") } },
   { id: "save", title: t("help.save.title"), paragraphs: [
     t("help.save.export", { save: t("nav.session") }), t("help.save.video"), t("help.save.autosave"),
-  ] },
+  ], screenshot: { id: "save", alt: t("help.save.alt") } },
   { id: "quick-seek", title: t("help.seek.title"), paragraphs: [t("help.seek.description"), t("help.seek.backwards")] },
 ];
 
 export default function HowToUsePanel({ onClose }: Props) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const steps = createSteps(t);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
@@ -99,7 +99,7 @@ export default function HowToUsePanel({ onClose }: Props) {
               <p>{emphasize(step.paragraphs.join(" "))}</p>
             </div>
             {step.screenshot && <ExpandableScreenshot id={step.screenshot.id}
-              src={howToUseScreenshots[step.screenshot.id]} alt={step.screenshot.alt} title={step.title} />}
+              src={howToUseScreenshots[language]?.[step.screenshot.id]} alt={step.screenshot.alt} title={step.title} />}
           </section>
         ))}
       </div>
