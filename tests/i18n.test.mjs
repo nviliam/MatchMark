@@ -34,8 +34,8 @@ for (const language of ["en", "hu"]) test(`help explains landing entry, portable
   const copy = text(tree);
   assert.equal(nodes(tree, n => n.type === "h3").length, 6);
   assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), language === "hu"
-    ? ["1. Videó betöltése", "2. Játékosok hozzáadása", "3. Események tagelése", "4. Események visszanézése", "5. Mentés és folytatás", "6. Gyors léptetés"]
-    : ["1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Save and continue", "6. Quick Seek"]);
+    ? ["1. Videó betöltése", "2. Játékosok hozzáadása", "3. Események tagelése", "4. Események visszanézése", "5. Mentés és folytatás", "6. Gyorsbillentyűk"]
+    : ["1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Save and continue", "6. Shortcuts"]);
   const emphasis = nodes(tree, n => n.type === "strong").map(text);
   for (const key of ["landing.select", "session.import", "nav.players", "nav.session", "nav.events", "review.label"]) assert(emphasis.includes(t(key)), key);
   assert.equal(nodes(tree, n => n.props?.id === "how-to-use-intro").length, 0);
@@ -252,7 +252,7 @@ test("How to Use and an open screenshot preview switch to the matching localized
   const h = createHarness(), ctx = h.context(), Help = h.load("src/components/HowToUsePanel.tsx").default;
   let guide = h.render(Help, {}, ctx); assert(text(guide).includes("How to use MatchMark"));
   setLanguage(h, "hu"); guide = h.render(Help, {}, ctx);
-  assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("Gyors léptetés"));
+  assert(text(guide).includes("A MatchMark használata")); assert(text(guide).includes("6. Gyorsbillentyűk"));
   assert(text(guide).includes("5. Mentés és folytatás"));
   assert(text(guide).includes("A Mentés menüpont alatt külön JSON-fájlként"));
   assert(text(guide).includes("Korábbi elemzés betöltése"));

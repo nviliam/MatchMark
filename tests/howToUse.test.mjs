@@ -120,10 +120,10 @@ for (const action of ["Close", "Escape"]) test(`${action} closes the native help
   assert.equal(h.listeners.size, 0);
 });
 
-test("help has six numbered sections, short paragraphs and no separate keyboard or event-saving chapter", () => {
+test("help has six numbered sections, short paragraphs and no extra event-saving chapter", () => {
   const h = createHarness(), { tree, ctx } = mountPanel(h);
   assert.deepEqual(nodes(tree, n => n.type === "h3").map(text), [
-    "1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Save and continue", "6. Quick Seek",
+    "1. Load a video", "2. Add players", "3. Tag events", "4. Review events", "5. Save and continue", "6. Shortcuts",
   ]);
   const sections = nodes(tree, n => n.type === "section");
   assert.equal(sections.length, 6);
@@ -131,7 +131,7 @@ test("help has six numbered sections, short paragraphs and no separate keyboard 
   assert.equal(nodes(tree, n => n.type === "br").length, 0);
   for (const obsolete of ["Save current event", "Current event saving", "Keyboard shortcuts", "IndexedDB", "schema", "recovery"]) assert(!text(tree).includes(obsolete));
   const seek = nodes(tree, n => n.props?.["aria-labelledby"] === "how-to-use-quick-seek")[0];
-  assert.deepEqual(nodes(seek, n => n.type === "strong").map(text), ["2, 3 and 4", "Shift + 2–4"]);
+  assert.deepEqual(nodes(seek, n => n.type === "strong").map(text), ["2–4", "Shift + 2–4", "Shortcuts"]);
   assert(text(seek).includes("move forward")); assert(text(seek).includes("move backwards"));
   assert.equal(nodes(tree, n => n.type === "input" || n.type === "video").length, 0);
   h.dispose(ctx);
@@ -160,7 +160,7 @@ test("player setup comes before tagging and event details stay in the tagging ch
   h.dispose(ctx);
 });
 
-for (const language of ["en", "hu"]) test(`five chapter screenshots follow the ${language} language and Quick Seek stays text-only`, () => {
+for (const language of ["en", "hu"]) test(`five chapter screenshots follow the ${language} language and Shortcuts stays text-only`, () => {
   const h = createHarness();
   h.provide(h.load("src/i18n/context.ts").TranslationContext,
     { language, t: h.load("src/i18n/translations.ts").createTranslator(language) });
@@ -173,6 +173,12 @@ for (const language of ["en", "hu"]) test(`five chapter screenshots follow the $
     assert.equal(sections[i].props.children[1].type, "figure");
   }
   assert.equal(nodes(sections[5], n => n.type === "figure" || n.type === "img").length, 0);
+  assert.equal(text(nodes(sections[5], n => n.type === "h3")[0]), language === "hu" ? "6. Gyorsbillentyűk" : "6. Shortcuts");
+  assert.equal(text(nodes(sections[5], n => n.type === "p")[0]), language === "hu"
+    ? "A 2–4 gombokkal gyorsabban lépegethetsz előre, a Shift + 2–4-gyel pedig visszafelé. A többi gyorsbillentyű bármikor állítható a Gyorsbillentyűk menüpontban."
+    : "Use the 2–4 keys to move forward more quickly, and Shift + 2–4 to move backwards. You can change the other shortcuts at any time in the Shortcuts menu.");
+  assert.deepEqual(nodes(sections[5], n => n.type === "strong").map(text),
+    ["2–4", "Shift + 2–4", language === "hu" ? "Gyorsbillentyűk" : "Shortcuts"]);
   assert.equal(nodes(tree, n => n.type === "figcaption").length, 0);
   assert(images.every(image => image.props.alt && image.props.loading === "lazy" && image.props.decoding === "async"));
   h.dispose(ctx);
