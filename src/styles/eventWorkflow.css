@@ -111,6 +111,12 @@
   color: var(--text-secondary);
   font-size: 0.75rem;
 }
+.workflow-save-error {
+  max-width: 28ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--danger);
+}
 .app-analysis .workflow-step button {
   min-height: 36px;
   padding: 4px 8px;

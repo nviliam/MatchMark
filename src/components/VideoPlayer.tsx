@@ -33,8 +33,9 @@ import { isSupportedVideoFile } from "../utils/video";
 
 type EventDraft = PendingEvent & (
   | { mode: "create" }
-  | { mode: "edit"; original: MatchEvent }
+  | { mode: "edit"; original: MatchEvent; origin: "events" | "summary"; returnFocus?: readonly number[] }
 );
+type EventDeletion = { id: number; origin: "events" | "summary" };
 
 type Props = {
   eventShortcuts: EventShortcuts;
@@ -67,6 +68,13 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }) : null, [events, players, createdAt, nextPlayerId, nextEventId, match, fileName, fileSize, duration]);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<EventDraft | null>(null);
+  const pendingRef = useRef<EventDraft | null>(null);
+  const [formSaveError, setFormSaveError] = useState(false);
+  const changePending = useCallback((draft: EventDraft | null) => {
+    pendingRef.current = draft;
+    setPending(draft);
+    setFormSaveError(false);
+  }, []);
   const [exitState, setExitState] = useState<{ busy: boolean; exportError: boolean; needsRiskAcceptance: boolean } | null>(null);
   const exitAttempt = useRef(0);
   const exitInFlight = useRef(false);
@@ -74,8 +82,21 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   const exitButtonRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => () => { exitAttempt.current++; }, []);
   const [showSavedEvent, setShowSavedEvent] = useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [pendingDeletion, setPendingDeletion] = useState<EventDeletion | null>(null);
+  const pendingDeletionRef = useRef<EventDeletion | null>(null);
+  const pendingDeleteId = pendingDeletion?.id ?? null;
+  const changePendingDeletion = useCallback((request: EventDeletion | null) => {
+    pendingDeletionRef.current = request;
+    setPendingDeletion(request);
+  }, []);
   const [overlay, setOverlay] = useState<"events" | "players" | "shortcuts" | "session" | null>(null);
+  const [editFocusIds, setEditFocusIds] = useState<readonly number[] | null>(null);
+  const returnFromEventsEdit = useCallback((draft: Extract<EventDraft, { mode: "edit" }>) => {
+    changePending(null);
+    setShowSavedEvent(false);
+    setEditFocusIds(draft.returnFocus ?? [draft.original.id]);
+    setOverlay("events");
+  }, [changePending]);
   const [filters, setFilters] = useState<EventFilters>(DEFAULT_EVENT_FILTERS);
   const filteredEvents = useMemo(() => getFilteredEvents(events, filters), [events, filters]);
   // Review owns an index only; the existing filtered list remains its source of truth.
@@ -102,6 +123,20 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }
   const eventsDisabled = workflowDisabled || isReviewMode || exitState !== null;
   const eventActionsDisabled = eventsDisabled || overlay !== null;
+  const pendingDeleteEvent = events.find(event => event.id === pendingDeleteId);
+  // Retained callbacks must obey the current workflow, not the render that created them.
+  const eventActionAccess = useRef({ eventsAllowed: false, summaryAllowed: false, confirmAllowed: false, formAllowed: false,
+    visibleEvents: filteredEvents, committedEvents: events, savedEvent });
+  useEffect(() => {
+    eventActionAccess.current = {
+      eventsAllowed: !eventsDisabled && isEventsOpen,
+      summaryAllowed: !eventActionsDisabled,
+      confirmAllowed: Boolean(videoUrl && isVideoReady && isAnalysisActive && !pending && !isReviewMode && !exitState),
+      formAllowed: Boolean(videoUrl && isVideoReady && isAnalysisActive && !isReviewMode && !exitState),
+      visibleEvents: filteredEvents, committedEvents: events, savedEvent,
+    };
+  }, [eventsDisabled, isEventsOpen, eventActionsDisabled, videoUrl, isVideoReady,
+    isAnalysisActive, pending, isReviewMode, exitState, filteredEvents, events, savedEvent]);
 
   const seekVideo = useCallback((timestamp: number) => {
     const video = videoRef.current;
@@ -119,7 +154,7 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }, [reviewIndex, currentReviewEvent, seekVideo]);
 
   function handleStartReview() {
-    if (eventsDisabled || !isEventsOpen || filteredEvents.length === 0) return;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current || !isEventsOpen || filteredEvents.length === 0) return;
     setReviewIndex(0);
     setOverlay(null);
   }
@@ -132,32 +167,35 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }
 
   const handleCloseEvents = useCallback(() => {
+    if (pendingRef.current || pendingDeletionRef.current || exitOpen.current) return;
     setOverlay(null);
     eventsButtonRef.current?.focus();
   }, []);
 
   function handleOpenEvents() {
-    if (eventsDisabled) return;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current) return;
     setOverlay("events");
   }
 
   const handleCloseShortcuts = useCallback(() => {
+    if (pendingRef.current || pendingDeletionRef.current || exitOpen.current) return;
     setOverlay(null);
     shortcutsButtonRef.current?.focus();
   }, []);
 
   function handleOpenShortcuts() {
-    if (eventsDisabled) return;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current) return;
     setOverlay("shortcuts");
   }
 
   const handleCloseSession = useCallback(() => {
+    if (pendingRef.current || pendingDeletionRef.current || exitOpen.current) return;
     setOverlay(null);
     sessionButtonRef.current?.focus();
   }, []);
 
   function handleOpenSession() {
-    if (eventsDisabled) return;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current) return;
     setExportError("");
     setOverlay("session");
   }
@@ -215,8 +253,8 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
         videoRef.current?.pause();
         session.applyImportedSession(candidate.session);
         resetEventFilters();
-        setPending(null);
-        setPendingDeleteId(null);
+        changePending(null);
+        changePendingDeletion(null);
         setShowSavedEvent(false);
         setOverlay(null);
         setExportError("");
@@ -230,37 +268,38 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }
 
   function handleOpenPlayers() {
-    if (eventsDisabled) return;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current) return;
     setOverlay("players");
   }
 
   const handleClosePlayers = useCallback(() => {
+    if (pendingRef.current || pendingDeletionRef.current || exitOpen.current) return;
     setOverlay(null);
     playersButtonRef.current?.focus();
   }, []);
 
   function handleAddPlayer(name: string, number: string): boolean {
-    if (eventsDisabled || !isPlayersOpen) return false;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current || !isPlayersOpen) return false;
     return session.addPlayer(name, number);
   }
 
   function handleUpdatePlayer(id: Player["id"], name: string, number: string): boolean {
-    if (eventsDisabled || !isPlayersOpen) return false;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current || !isPlayersOpen) return false;
     return session.updatePlayer(id, name, number);
   }
 
   function handleDeletePlayer(id: Player["id"]): boolean {
-    if (eventsDisabled || !isPlayersOpen || !session.deletePlayer(id)) return false;
+    if (eventsDisabled || pendingRef.current || pendingDeletionRef.current || !isPlayersOpen || !session.deletePlayer(id)) return false;
     setFilters((current) => current.playerId === id ? { ...current, playerId: "all" } : current);
     return true;
   }
 
   const handleEvent = useCallback((type: EventType) => {
     const video = videoRef.current;
-    if (!video || eventActionsDisabled) return;
+    if (!video || eventActionsDisabled || pendingRef.current || pendingDeletionRef.current || exitOpen.current) return;
     setShowSavedEvent(false);
-    setPending({ mode: "create", type, timestamp: video.currentTime });
-  }, [eventActionsDisabled]);
+    changePending({ mode: "create", type, timestamp: video.currentTime });
+  }, [eventActionsDisabled, changePending]);
 
   useAnalysisShortcuts({
     shortcuts: eventShortcuts,
@@ -278,14 +317,22 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
   }, [isAnalysisActive, isVideoReady]);
 
   const handleCancel = useCallback(() => {
-    if (pendingDeleteId !== null) {
-      setPendingDeleteId(null);
+    if (exitOpen.current) return;
+    if (pendingDeletion !== null) {
+      if (pendingDeletionRef.current !== pendingDeletion) return;
+      changePendingDeletion(null);
+      if (pendingDeletion.origin === "events") return;
     } else {
+      if (pendingRef.current !== pending) return;
+      if (pending?.mode === "edit" && pending.origin === "events") {
+        returnFromEventsEdit(pending);
+        return;
+      }
       setShowSavedEvent(pending?.mode === "edit");
-      setPending(null);
+      changePending(null);
     }
     videoRef.current?.focus();
-  }, [pending, pendingDeleteId]);
+  }, [pending, pendingDeletion, changePendingDeletion, changePending, returnFromEventsEdit]);
 
   useEffect(() => {
     if ((!pending && pendingDeleteId === null && overlay === null && !isReviewMode) || !isAnalysisActive || exitState) return;
@@ -348,8 +395,8 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     videoRef.current?.pause();
     source.clearActiveVideo();
     resetEventFilters();
-    setPending(null);
-    setPendingDeleteId(null);
+    changePending(null);
+    changePendingDeletion(null);
     setShowSavedEvent(false);
     setOverlay(null);
     setExportError("");
@@ -393,9 +440,9 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
         session.resetAnalysisSession(new Date().toISOString());
         resetEventFilters();
         setOverlay(null);
-        setPendingDeleteId(null);
+        changePendingDeletion(null);
         setShowSavedEvent(false);
-        setPending(null);
+        changePending(null);
         onAnalysisActiveChange(true);
         recovery.commit();
       });
@@ -426,45 +473,77 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
     setOverlay(null);
     onAnalysisActiveChange(false);
     session.clearEvents();
-    setPendingDeleteId(null);
+    changePendingDeletion(null);
     setShowSavedEvent(false);
-    setPending(null);
+    changePending(null);
     setError("This video format or codec is not supported by your browser. For best compatibility, use an MP4 video encoded with H.264.");
   }
 
   function handleEdit() {
-    if (!savedEvent || eventActionsDisabled) return;
-    setPending({ mode: "edit", type: savedEvent.type, timestamp: savedEvent.timestamp, original: savedEvent });
+    const target = eventActionAccess.current.savedEvent;
+    if (!target || target.id !== savedEvent?.id || !eventActionAccess.current.summaryAllowed || pendingRef.current
+      || pendingDeletionRef.current || exitOpen.current) return;
+    changePending({ mode: "edit", type: target.type, timestamp: target.timestamp, original: target, origin: "summary" });
     setShowSavedEvent(false);
   }
 
+  function handleRequestEventEdit(id: number) {
+    const access = eventActionAccess.current;
+    if (!access.eventsAllowed || pendingRef.current || pendingDeletionRef.current || exitOpen.current) return;
+    const index = access.visibleEvents.findIndex(event => event.id === id);
+    const target = access.committedEvents.find(event => event.id === id);
+    if (index < 0 || !target) return;
+    const returnFocus = [id, ...access.visibleEvents.slice(index + 1).map(event => event.id),
+      ...access.visibleEvents.slice(0, index).reverse().map(event => event.id)];
+    changePending({ mode: "edit", type: target.type, timestamp: target.timestamp, original: target, origin: "events", returnFocus });
+    setShowSavedEvent(false);
+    setOverlay(null);
+  }
+
   function handleRequestDelete() {
-    if (!savedEvent || eventActionsDisabled) return;
-    setPendingDeleteId(savedEvent.id);
+    if (!savedEvent || !eventActionAccess.current.summaryAllowed || pendingRef.current
+      || eventActionAccess.current.savedEvent?.id !== savedEvent.id || pendingDeletionRef.current || exitOpen.current) return;
+    changePendingDeletion({ id: savedEvent.id, origin: "summary" });
+  }
+
+  function handleRequestEventDelete(id: number) {
+    if (!eventActionAccess.current.eventsAllowed || pendingRef.current || pendingDeletionRef.current || exitOpen.current
+      || !eventActionAccess.current.visibleEvents.some(event => event.id === id)) return;
+    changePendingDeletion({ id, origin: "events" });
   }
 
   function handleConfirmDelete() {
-    if (pendingDeleteId === null || savedEvent?.id !== pendingDeleteId
-      || pending || !isVideoReady || !isAnalysisActive || isReviewMode) return;
-    session.deleteEvent(pendingDeleteId);
-    setPendingDeleteId(null);
-    videoRef.current?.focus();
+    if (!pendingDeletion || pendingDeletionRef.current !== pendingDeletion
+      || pendingRef.current || !eventActionAccess.current.confirmAllowed || exitOpen.current) return;
+    const deleted = session.deleteEvent(pendingDeletion.id);
+    changePendingDeletion(null);
+    if (pendingDeletion.origin === "events") {
+      if (deleted) setShowSavedEvent(false);
+    } else videoRef.current?.focus();
   }
 
   function handleSave(playerId: number | undefined, details: EventDetails) {
-    if (exitState || !pending || !isVideoReady || !isAnalysisActive || isReviewMode || pending.type !== details.type) return;
+    if (!pending || pendingRef.current !== pending || exitOpen.current
+      || !eventActionAccess.current.formAllowed || pending.type !== details.type) return;
     const saved = pending.mode === "edit"
       ? session.updateEvent(pending.original, playerId, details)
       : session.saveEvent(pending.timestamp, playerId, details);
-    if (!saved) return;
+    if (!saved) {
+      if (pending.mode === "edit") setFormSaveError(true);
+      return;
+    }
+    if (pending.mode === "edit" && pending.origin === "events") {
+      returnFromEventsEdit(pending);
+      return;
+    }
     setShowSavedEvent(true);
-    setPending(null);
+    changePending(null);
     videoRef.current?.focus();
   }
 
   function seekToEvent(timestamp: number) {
     const video = videoRef.current;
-    if (!video || eventsDisabled) return;
+    if (!video || eventsDisabled || pendingRef.current || pendingDeletionRef.current) return;
     seekVideo(timestamp);
     setOverlay(null);
     video.focus();
@@ -522,12 +601,18 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
                 <EventsPanel events={filteredEvents} totalEventCount={events.length}
                   selectedEventType={filters.eventType}
                   onEventTypeChange={(eventType) => {
-                    if (!eventsDisabled) setFilters((previous) => ({ ...previous, eventType }));
+                    if (!eventsDisabled && !pendingRef.current && !pendingDeletionRef.current) setFilters((previous) => ({ ...previous, eventType }));
                   }}
                   players={players} selectedPlayerId={filters.playerId}
                   onPlayerChange={(playerId) => {
-                    if (!eventsDisabled) setFilters((previous) => ({ ...previous, playerId }));
+                    if (!eventsDisabled && !pendingRef.current && !pendingDeletionRef.current) setFilters((previous) => ({ ...previous, playerId }));
                   }}
+                  disabled={!videoUrl || !isVideoReady || !isAnalysisActive || pending !== null || isReviewMode || exitState !== null}
+                  deletingEventId={pendingDeletion?.origin === "events" ? pendingDeleteId : null}
+                  deletingEvent={pendingDeleteEvent} onRequestDelete={handleRequestEventDelete}
+                  onRequestEdit={handleRequestEventEdit} editFocusIds={editFocusIds}
+                  onEditFocusHandled={() => setEditFocusIds(null)}
+                  onCancelDelete={handleCancel} onConfirmDelete={handleConfirmDelete}
                   onClose={handleCloseEvents} onSeek={seekToEvent} onStartReview={handleStartReview} />
               )}
               {isShortcutsOpen && isAnalysisActive && (
@@ -549,15 +634,18 @@ function VideoPlayer({ isAnalysisActive, onAnalysisActiveChange, eventShortcuts,
                   onPrevious={() => handleReviewStep(-1)} onNext={() => handleReviewStep(1)}
                   onExit={handleExitReview} />
               )}
-              {!isReviewMode && !pending && savedEvent && (pendingDeleteId !== null ? (
-                <DeleteEventConfirmation event={savedEvent} disabled={!isVideoReady || !isAnalysisActive || exitState !== null}
+              {!isReviewMode && !pending && pendingDeletion?.origin === "summary" && (
+                <DeleteEventConfirmation event={pendingDeleteEvent} disabled={!isVideoReady || !isAnalysisActive || exitState !== null}
                   onCancel={handleCancel} onConfirm={handleConfirmDelete} />
-              ) : (
+              )}
+              {!isReviewMode && !pending && !pendingDeletion && savedEvent && (
                 <SavedEventSummary players={players} event={savedEvent} onEdit={handleEdit} onDelete={handleRequestDelete}
                   disabled={eventActionsDisabled} />
-              ))}
+              )}
               {pending && (
-                <EventForm players={players} pending={pending} initialEvent={pending.mode === "edit" ? pending.original : undefined} disabled={!isVideoReady || !isAnalysisActive || exitState !== null}
+                <EventForm key={pending.mode === "edit" ? `edit-${pending.original.id}` : `create-${pending.type}`}
+                  players={players} pending={pending} initialEvent={pending.mode === "edit" ? pending.original : undefined}
+                  saveError={formSaveError ? t("workflow.saveError") : undefined} disabled={!isVideoReady || !isAnalysisActive || exitState !== null}
                   onSave={handleSave} onCancel={handleCancel} />
               )}
             </div>

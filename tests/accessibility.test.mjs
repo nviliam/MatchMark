@@ -87,6 +87,137 @@ test("Saved status region contains only confirmation text while Edit and Delete 
   assert.deepEqual(nodes(tree, n => n.type === "button").map(text), ["Edit", "Delete"]);
 });
 
+for (const language of ["en", "hu"]) test(`Events Delete has a contextual name and confirmation initially focuses Cancel in ${language}`, () => {
+  const h = createHarness();
+  h.provide(h.load("src/i18n/context.ts").TranslationContext,
+    { language, t: h.load("src/i18n/translations.ts").createTranslator(language), setLanguage() {} });
+  const event = { id: 17, type: "pass", timestamp: 754.381, playerId: 1, subtype: "regular", outcome: "completed" };
+  const List = h.load("src/components/EventList.tsx").default;
+  const tree = h.render(List, { events: [event], players: [], disabled: false, deletingEventId: event.id,
+    onSeek() {}, onRequestDelete() {} });
+  const remove = nodes(tree, n => n.props?.className === "event-delete-button")[0];
+  assert.equal(text(remove), language === "hu" ? "Törlés" : "Delete");
+  assert.equal(remove.props["aria-label"], language === "hu" ? "Passz törlése – 12:34" : "Delete Pass at 12:34");
+  assert.equal(remove.props["aria-expanded"], true);
+  const edit = nodes(tree, n => n.props?.className === "event-edit-button")[0];
+  assert.equal(text(edit), language === "hu" ? "Szerkesztés" : "Edit");
+  assert.equal(edit.props["aria-label"], language === "hu" ? "Passz szerkesztése – 12:34" : "Edit Pass at 12:34");
+  const Confirmation = h.load("src/components/DeleteEventConfirmation.tsx").default, ctx = h.context();
+  let focused = 0;
+  ctx.refs[0] = { current: { focus() { focused++; } } };
+  const confirmation = h.render(Confirmation, { event, inPanel: true, disabled: false, onCancel() {}, onConfirm() {} }, ctx);
+  assert.equal(confirmation.props.role, "group");
+  assert.equal(confirmation.props.id, remove.props["aria-controls"]);
+  assert.equal(confirmation.props["aria-label"], language === "hu" ? "Törlöd ezt az eseményt?" : "Delete this event?");
+  const buttons = nodes(confirmation, n => n.type === "button");
+  assert.deepEqual(buttons.map(text), language === "hu" ? ["Mégse", "Törlés"] : ["Cancel", "Delete"]);
+  assert.equal(buttons[0].props.ref, ctx.refs[0]); assert.equal(focused, 1);
+  assert.equal(nodes(confirmation, n => n.type === "dialog").length, 0);
+  h.dispose(ctx);
+});
+
+for (const [label, remainingIds, expected] of [
+  ["Cancel", [2, 7, 11], 7],
+  ["Escape", [2, 7, 11], 7],
+  ["Save", [2, 7, 11], 7],
+  ["filtered-out event", [2, 11], 11],
+  ["missing next row", [2], 2],
+  ["empty filtered list", [], "close"],
+]) test(`Events edit focus returns once to a stable control after ${label}`, () => {
+  const h = createHarness(), ctx = h.context(), focused = [];
+  const Panel = h.load("src/components/EventsPanel.tsx").default, List = h.load("src/components/EventList.tsx").default;
+  const events = [2, 7, 11].map(id => ({ id, type: "goal", timestamp: id, playerId: 1 }));
+  let handled = 0;
+  const props = { events, players: [], totalEventCount: events.length, selectedEventType: "all", selectedPlayerId: "all",
+    disabled: false, deletingEventId: null, editFocusIds: null, onClose() {}, onSeek() {}, onStartReview() {},
+    onEventTypeChange() {}, onPlayerChange() {}, onRequestEdit() {}, onRequestDelete() {}, onCancelDelete() {}, onConfirmDelete() {},
+    onEditFocusHandled() { handled++; props.editFocusIds = null; } };
+  const tree = h.render(Panel, props, ctx);
+  nodes(tree, n => n.props?.className === "panel-close-button")[0].props.ref.current = { focus() { focused.push("close"); } };
+  const list = nodes(tree, n => n.type === List)[0];
+  for (const id of [2, 7, 11]) list.props.onEditButtonRef(id, { focus() { focused.push(id); } });
+  props.events = events.filter(event => remainingIds.includes(event.id)); props.editFocusIds = [7, 11, 2];
+  h.render(Panel, props, ctx); assert.deepEqual(focused, [expected]); assert.equal(handled, 1);
+  h.render(Panel, props, ctx); assert.deepEqual(focused, [expected]); assert.equal(handled, 1);
+  h.dispose(ctx);
+});
+
+for (const language of ["en", "hu"]) test(`historical-player edit is named, saveable and initially focused in ${language}`, () => {
+  const h = createHarness(), ctx = h.context(), focused = [];
+  const t = h.load("src/i18n/translations.ts").createTranslator(language);
+  h.provide(h.load("src/i18n/context.ts").TranslationContext, { language, t, setLanguage() {} });
+  ctx.refs[0] = { current: { focus() { focused.push("review"); } } };
+  const Form = h.load("src/components/EventForm.tsx").default;
+  const event = { id: 7, type: "goal", timestamp: 12.381, playerId: 8 };
+  const props = { players: [], pending: event, initialEvent: event, disabled: false, onSave() {}, onCancel() {} };
+  let tree = h.render(Form, props, ctx);
+  const expected = language === "hu" ? "Korábbi játékos (már nincs a keretben)" : "Previous player (no longer in roster)";
+  assert(text(tree).includes(expected));
+  assert.equal(nodes(tree, n => n.type === "button" && text(n) === t("common.save"))[0].props.disabled, false);
+  assert.deepEqual(focused, ["review"]);
+  const group = nodes(tree, n => n.props?.className === "workflow-step")[0];
+  assert.equal(group.props.tabIndex, -1); assert.equal(group.props.ref, ctx.refs[0]);
+  nodes(tree, n => n.type === "button" && text(n) === t("common.back"))[0].props.onClick();
+  tree = h.render(Form, props, ctx);
+  const option = nodes(tree, n => n.type === "button" && text(n) === expected)[0];
+  assert.equal(option.props["aria-pressed"], true); assert.equal(option.props.disabled, false);
+  h.dispose(ctx);
+});
+
+test("edit text validation retains field descriptions and focus; rejected Save focuses its inline error", () => {
+  const h = createHarness(), ctx = h.context(), focused = [];
+  ctx.refs[0] = { current: { focus() { focused.push("step"); } } };
+  ctx.refs[1] = { current: { focus() { focused.push("description"); } } };
+  ctx.refs[2] = { current: { focus() { focused.push("error"); } } };
+  const Form = h.load("src/components/EventForm.tsx").default;
+  const event = { id: 7, type: "custom", timestamp: 12.381, description: "Original" };
+  const props = { players: [], pending: event, initialEvent: event, disabled: false, onSave() {}, onCancel() {} };
+  let tree;
+  const render = () => tree = h.render(Form, props, ctx);
+  const back = () => { nodes(tree, n => n.type === "button" && text(n) === "Back")[0].props.onClick(); render(); };
+  render(); back(); back();
+  assert.equal(focused.at(-1), "description");
+  const textarea = nodes(tree, n => n.type === "textarea")[0];
+  assert.equal(textarea.props.ref, ctx.refs[1]);
+  textarea.props.onChange({ currentTarget: { value: "   " } }); render();
+  const invalid = nodes(tree, n => n.type === "textarea")[0];
+  assert.equal(invalid.props["aria-invalid"], true);
+  const hint = nodes(tree, n => n.props?.id === invalid.props["aria-describedby"])[0];
+  assert(text(hint).includes("required"));
+  props.saveError = "This event could not be saved. Cancel and try again."; render();
+  const error = nodes(tree, n => n.props?.role === "alert")[0];
+  assert.equal(error.props.tabIndex, -1); assert.equal(error.props.ref, ctx.refs[2]);
+  assert.equal(focused.at(-1), "error"); h.dispose(ctx);
+});
+
+for (const [label, targetId, remainingIds, expected] of [
+  ["Cancel", 7, [2, 7, 11], 7],
+  ["middle deletion", 7, [2, 11], 11],
+  ["first deletion", 2, [7, 11], 7],
+  ["last deletion", 11, [2, 7], 7],
+  ["empty list", 7, [], "close"],
+]) test(`Events focus returns to the appropriate visible control after ${label}`, () => {
+  const h = createHarness(), ctx = h.context(), Panel = h.load("src/components/EventsPanel.tsx").default;
+  const List = h.load("src/components/EventList.tsx").default, focused = [];
+  const events = [2, 7, 11].map(id => ({ id, type: "goal", timestamp: id, playerId: 1 }));
+  const props = { events, players: [], totalEventCount: events.length, selectedEventType: "all", selectedPlayerId: "all",
+    disabled: false, deletingEventId: null, onClose() {}, onSeek() {}, onStartReview() {},
+    onEventTypeChange() {}, onPlayerChange() {}, onRequestDelete() {}, onCancelDelete() {}, onConfirmDelete() {} };
+  let tree = h.render(Panel, props, ctx);
+  nodes(tree, n => n.props?.className === "panel-close-button")[0].props.ref.current = { focus() { focused.push("close"); } };
+  const list = nodes(tree, n => n.type === List)[0];
+  for (const id of [2, 7, 11]) list.props.onDeleteButtonRef(id, { focus() { focused.push(id); } });
+  props.deletingEventId = targetId; props.deletingEvent = events.find(event => event.id === targetId);
+  tree = h.render(Panel, props, ctx);
+  assert.equal(focused.length, 0);
+  props.events = events.filter(event => remainingIds.includes(event.id));
+  props.totalEventCount = props.events.length; props.deletingEventId = null;
+  h.render(Panel, props, ctx);
+  assert.deepEqual(focused, [expected]);
+  h.render(Panel, props, ctx); assert.deepEqual(focused, [expected]);
+  h.dispose(ctx);
+});
+
 for (const duration of [100, 50]) test(`reattach ${duration === 100 ? "match" : "mismatch"} provides reading feedback and safe decision controls`, () => {
   const h = createHarness(), ctx = h.context(), Component = h.load("src/components/VideoReattachment.tsx").default;
   const expected = { fileName: "match.mp4", fileSize: 123, duration: 100 }; let tree, attached = 0;

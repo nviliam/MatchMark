@@ -10,6 +10,7 @@ type Props = {
   players: readonly Player[];
   pending: PendingEvent;
   initialEvent?: MatchEvent;
+  saveError?: string;
   disabled: boolean;
   onSave: (playerId: number | undefined, details: EventDetails) => void;
   onCancel: () => void;
@@ -19,7 +20,7 @@ type Step = EventFieldId | "player" | "review";
 type Outcome = Extract<MatchEvent, { outcome: string }>["outcome"];
 type Subtype = Extract<MatchEvent, { subtype: string }>["subtype"];
 
-export default function EventForm({ players, pending, initialEvent, disabled, onSave, onCancel }: Props) {
+export default function EventForm({ players, pending, initialEvent, saveError, disabled, onSave, onCancel }: Props) {
   const { t } = useTranslation();
   const definition: EventDefinition = EVENT_DEFINITIONS[pending.type];
   const steps: Step[] = definition.fields.map((field) => field.id);
@@ -31,20 +32,26 @@ export default function EventForm({ players, pending, initialEvent, disabled, on
   const [description, setDescription] = useState(initialEvent && "description" in initialEvent ? initialEvent.description : "");
   const [stepIndex, setStepIndex] = useState(initialEvent ? steps.length - 1 : 0);
   const stepRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLTextAreaElement | null>(null);
+  const errorRef = useRef<HTMLSpanElement | null>(null);
   const step = steps[stepIndex];
   const field = definition.fields.find((entry) => entry.id === step);
   const stepLabel = (field ? t(field.labelKey) : undefined) ?? (step === "player" ? (definition.playerRequired ? t("workflow.player") : t("workflow.optionalPlayer")) : t("workflow.review"));
   const details = createEventDetails(pending.type, outcome, bodyPart, description, subtype);
   const textValidation = field?.type === "text" ? validateEventText(field, description, t) : undefined;
   const player = players.find((entry) => entry.id === playerId);
-  const isPlayerValid = playerId === null ? !definition.playerRequired : player !== undefined;
+  const historicalPlayerId = initialEvent?.playerId !== undefined && Number.isSafeInteger(initialEvent.playerId)
+    && initialEvent.playerId > 0 && !players.some(entry => entry.id === initialEvent.playerId) ? initialEvent.playerId : undefined;
+  const isHistoricalPlayer = playerId !== null && playerId === historicalPlayerId;
+  const isPlayerValid = playerId === null ? !definition.playerRequired : player !== undefined || isHistoricalPlayer;
   const summary = [
-    formatEventDetails({ type: pending.type, subtype, outcome, bodyPart, description }, t), playerId !== null && formatPlayerLabel(player, t),
+    formatEventDetails({ type: pending.type, subtype, outcome, bodyPart, description }, t),
+    playerId !== null && (isHistoricalPlayer ? t("workflow.previousPlayer") : formatPlayerLabel(player, t)),
   ].filter(Boolean).join(" · ");
   const canSave = !disabled && step === "review" && isPlayerValid && details !== null;
   const saveEvent = useCallback(() => {
-    if (canSave && details) onSave(player?.id, details);
-  }, [canSave, details, onSave, player?.id]);
+    if (canSave && details) onSave(playerId ?? undefined, details);
+  }, [canSave, details, onSave, playerId]);
 
   useEffect(() => {
     if (!canSave) return;
@@ -59,8 +66,12 @@ export default function EventForm({ players, pending, initialEvent, disabled, on
   }, [canSave, saveEvent]);
 
   useEffect(() => {
-    if (!disabled) stepRef.current?.focus();
+    if (!disabled) {
+      if (step === "description") textRef.current?.focus();
+      else stepRef.current?.focus();
+    }
   }, [step, disabled]);
+  useEffect(() => { if (saveError && !disabled) errorRef.current?.focus(); }, [saveError, disabled]);
 
   function advance() {
     setStepIndex((index) => Math.min(index + 1, steps.length - 1));
@@ -100,7 +111,7 @@ export default function EventForm({ players, pending, initialEvent, disabled, on
           <>
             <label className="workflow-text-field">
               <span className="visually-hidden">{t(field.labelKey)}</span>
-              <textarea name={field.id} value={description} rows={2} maxLength={field.maxLength}
+              <textarea ref={textRef} name={field.id} value={description} rows={2} maxLength={field.maxLength}
                 required={field.required} disabled={disabled} aria-describedby="event-text-hint"
                 aria-invalid={description.length > 0 && !textValidation?.ok}
                 onChange={(event) => setDescription(event.currentTarget.value)} />
@@ -116,7 +127,11 @@ export default function EventForm({ players, pending, initialEvent, disabled, on
           <button type="button" disabled={disabled} aria-pressed={playerId === null}
             onClick={() => { setPlayerId(null); advance(); }}>{t("workflow.noPlayer")}</button>
         )}
-        {step === "player" && players.length === 0 && definition.playerRequired && (
+        {step === "player" && historicalPlayerId !== undefined && (
+          <button type="button" disabled={disabled} aria-pressed={isHistoricalPlayer}
+            onClick={() => { setPlayerId(historicalPlayerId); advance(); }}>{t("workflow.previousPlayer")}</button>
+        )}
+        {step === "player" && players.length === 0 && definition.playerRequired && historicalPlayerId === undefined && (
           <span role="status">{t("workflow.noPlayers")}</span>
         )}
         {step === "player" && players.map((entry) => (
@@ -126,6 +141,7 @@ export default function EventForm({ players, pending, initialEvent, disabled, on
           </button>
         ))}
       </div>
+      {saveError && <span className="workflow-save-error" role="alert" tabIndex={-1} ref={errorRef}>{saveError}</span>}
       <div className="event-form-actions">
         {stepIndex > 0 && (
           <button type="button" disabled={disabled} onClick={() => setStepIndex((index) => index - 1)}>{t("common.back")}</button>

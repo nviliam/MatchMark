@@ -89,10 +89,10 @@ test("Ctrl/Cmd+Enter and the submit button use the same validated Save, includin
   }
 });
 
-test("Save shortcut cannot bypass invalid fields, missing/deleted players, Back or a suspended form", () => {
+test("Save shortcut cannot bypass invalid fields, absent/invalid player IDs, Back or a suspended form", () => {
   const base = { id: 9, timestamp: 4, type: "pass", subtype: "regular", outcome: "completed", playerId: 1 };
   for (const event of [{ ...base, subtype: "" }, { ...base, subtype: "save" }, { ...base, outcome: "won" },
-    { ...base, playerId: undefined }, { ...base, playerId: 999 },
+    { ...base, playerId: undefined }, { ...base, playerId: -1 }, { ...base, playerId: 0 },
     { id: 9, timestamp: 4, type: "goalkeeper", subtype: "regular", playerId: 1 },
     { id: 9, timestamp: 4, type: "custom", description: " " }]) {
     const s = formSession(event);
@@ -107,6 +107,18 @@ test("Save shortcut cannot bypass invalid fields, missing/deleted players, Back 
   s.h.press("Enter", { ctrlKey: true }); assert.equal(s.saves.length, 0);
   nodes(s.tree, n => n.type === "button" && text(n) === "Test Player")[0].props.onClick(); s.render();
   s.h.press("Enter", { metaKey: true }); assert.equal(s.saves.length, 1); s.dispose();
+});
+
+test("Ctrl/Cmd+Enter preserves the unchanged historical player of an existing event", () => {
+  for (const modifier of ["ctrlKey", "metaKey"]) {
+    const event = { id: 9, timestamp: 4.381, type: "pass", subtype: "regular", outcome: "completed", playerId: 999 };
+    const s = formSession(event);
+    assert(text(s.tree).includes("Previous player (no longer in roster)"));
+    assert.equal(nodes(s.tree, n => n.props?.type === "submit")[0].props.disabled, false);
+    s.h.press("Enter", { [modifier]: true });
+    assert.deepEqual(s.saves, [{ playerId: 999, details: { type: "pass", subtype: "regular", outcome: "completed" } }]);
+    s.dispose(); assert.equal(s.h.listeners.size, 0);
+  }
 });
 
 test("Custom textarea Enter remains text input and Ctrl+Enter waits for the eligible final step", () => {

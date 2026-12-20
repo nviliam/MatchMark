@@ -3,7 +3,7 @@ import { DEFAULT_PLAYERS } from "../data/players";
 import type { EventDetails, MatchEvent } from "../types/event";
 import type { Player } from "../types/player";
 import type { MatchMarkSession, MatchMetadata } from "../types/session";
-import { createMatchEvent } from "../utils/events";
+import { createEventDetails, createMatchEvent } from "../utils/events";
 import { appendPlayer, removePlayer, updatePlayer as updateRosterPlayer, validatePlayerInput } from "../utils/roster";
 
 export function useMatchSession() {
@@ -13,6 +13,13 @@ export function useMatchSession() {
   const nextEventId = useRef(1);
   const matchMetadata = useRef<MatchMetadata>({});
   const sessionCreatedAt = useRef("");
+  // Keep mutation targets current even when several commands run before React renders.
+  const committedEvents = useRef(events);
+
+  function commitEvents(next: MatchEvent[]): void {
+    committedEvents.current = next;
+    setEvents(next);
+  }
 
   function addPlayer(name: string, number: string): boolean {
     const result = validatePlayerInput(name, number);
@@ -37,32 +44,43 @@ export function useMatchSession() {
     return true;
   }
 
-  function buildEvent(id: number, timestamp: number, playerId: number | undefined, details: EventDetails) {
-    if (playerId !== undefined && !players.some(player => player.id === playerId)) return null;
-    return createMatchEvent(details, { id, timestamp }, playerId);
+  function buildEvent(id: number, timestamp: number, playerId: number | undefined, details: EventDetails,
+    target?: MatchEvent) {
+    // Only the resolved stored event may retain its own historical player reference.
+    if (playerId !== undefined && playerId !== target?.playerId && !players.some(player => player.id === playerId)) return null;
+    const validated = createEventDetails(details.type,
+      "outcome" in details ? details.outcome : "",
+      "bodyPart" in details ? details.bodyPart : null,
+      "description" in details ? details.description : "",
+      "subtype" in details ? details.subtype : "");
+    return validated && createMatchEvent(validated, { id, timestamp }, playerId);
   }
 
   function saveEvent(timestamp: number, playerId: number | undefined, details: EventDetails): boolean {
     const saved = buildEvent(nextEventId.current, timestamp, playerId, details);
     if (!saved) return false;
     nextEventId.current++;
-    setEvents(current => [...current, saved]);
+    commitEvents([...committedEvents.current, saved]);
     return true;
   }
 
   function updateEvent(original: MatchEvent, playerId: number | undefined, details: EventDetails): boolean {
-    const saved = buildEvent(original.id, original.timestamp, playerId, details);
+    const target = committedEvents.current.find(event => event.id === original.id);
+    if (!target || details.type !== target.type) return false;
+    const saved = buildEvent(target.id, target.timestamp, playerId, details, target);
     if (!saved) return false;
-    setEvents(current => current.map(event => event.id === original.id ? saved : event));
+    commitEvents(committedEvents.current.map(event => event.id === target.id ? saved : event));
     return true;
   }
 
-  function deleteEvent(id: MatchEvent["id"]): void {
-    setEvents(current => current.filter(event => event.id !== id));
+  function deleteEvent(id: MatchEvent["id"]): boolean {
+    if (!committedEvents.current.some(event => event.id === id)) return false;
+    commitEvents(committedEvents.current.filter(event => event.id !== id));
+    return true;
   }
 
   function applyImportedSession(session: MatchMarkSession): void {
-    setEvents(session.events.map(event => ({ ...event })));
+    commitEvents(session.events.map(event => ({ ...event })));
     setPlayers(session.players.map(player => ({ ...player })));
     nextPlayerId.current = session.nextPlayerId;
     nextEventId.current = session.nextEventId;
@@ -72,7 +90,7 @@ export function useMatchSession() {
 
   function clearEvents(): void {
     // Playback failure clears history without changing the session metadata or allocators.
-    setEvents([]);
+    commitEvents([]);
   }
 
   function resetAnalysisSession(createdAt: string): void {

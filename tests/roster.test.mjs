@@ -424,7 +424,7 @@ test("deletion preserves old event identities, resets only the deleted player fi
   const listNode = nodes(panelUI, n => n.type === s.components.EventList)[0];
   const list = s.h.render(s.components.EventList, listNode.props);
   assert.equal(nodes(list, n => n.type === "strong" && text(n) === "Unknown player").length, 6);
-  nodes(list, n => n.type === "button")[1].props.onClick(); s.update(); assert.equal(s.h.media.currentTime, 10);
+  nodes(list, n => n.props?.className === "event-list-seek")[1].props.onClick(); s.update(); assert.equal(s.h.media.currentTime, 10);
   s.buttons().onOpenEvents(); s.update(); s.component("EventsPanel").props.onStartReview(); s.update();
   s.component("ReviewControls").props.onNext(); s.update();
   const review = s.component("ReviewControls"); assert.equal(review.props.event, events[1]);
@@ -432,9 +432,9 @@ test("deletion preserves old event identities, resets only the deleted player fi
   assert.equal(s.h.media.currentTime, 7); s.press("3", { code: "Digit3" }); assert.equal(s.h.media.currentTime, 8.5);
   s.press("Escape"); s.component("SavedEventSummary").props.onEdit(); s.update();
   const edit = s.h.render(s.components.EventForm, s.component("EventForm").props);
-  assert(text(edit).includes("Unknown player"));
-  assert(nodes(edit, n => n.type === "button" && text(n) === "Save")[0].props.disabled);
-  edit.props.onSubmit({ preventDefault() {} }); s.update(); assert(s.component("EventForm")); s.press("Escape");
+  assert(text(edit).includes("Previous player (no longer in roster)"));
+  assert.equal(nodes(edit, n => n.type === "button" && text(n) === "Save")[0].props.disabled, false);
+  s.press("Escape");
   s.buttons().onSelect("interception"); s.update();
   const form = s.h.render(s.components.EventForm, s.component("EventForm").props);
   assert(!nodes(form, n => n.type === "button" && n.key === "3").length);
@@ -498,4 +498,100 @@ test("unconfirmed deletes are discarded on X, overlay switch, Exit/New, video re
     assert.equal(p.input("playerName").props.value, "");
   }
   p.dispose(); s.dispose(); assert.equal(s.h.listeners.size, 0);
+});
+
+function domainSetup() {
+  const h = createHarness(), ctx = h.context();
+  const { useMatchSession } = h.load("src/hooks/useMatchSession.ts");
+  let session;
+  const update = () => session = h.render(useMatchSession, {}, ctx);
+  update();
+  return { h, update, get session() { return session; } };
+}
+
+test("domain edits preserve only the target event's unchanged historical player reference", () => {
+  const s = domainSetup(), [first, second, current] = s.session.players;
+  assert(s.session.saveEvent(442.381, first.id, { type: "pass", subtype: "regular", outcome: "completed" })); s.update();
+  assert(s.session.saveEvent(500, second.id, { type: "goal" })); s.update();
+  const originals = s.session.events;
+  originals.forEach(Object.freeze); Object.freeze(originals);
+  assert(s.session.deletePlayer(first.id)); s.update();
+  assert(s.session.deletePlayer(second.id)); s.update();
+  assert.equal(s.session.events, originals);
+  assert(s.session.updateEvent(originals[0], first.id, { type: "pass", subtype: "key-pass", outcome: "incomplete" })); s.update();
+  assert.equal(s.session.events[0].playerId, first.id);
+  assert.equal(s.session.events[0].subtype, "key-pass");
+  assert.equal(s.session.events[0].timestamp, originals[0].timestamp);
+  assert.equal(s.session.events[0].id, originals[0].id);
+  assert.equal(s.session.events[1], originals[1]);
+  const before = s.session.events;
+  assert.equal(s.session.saveEvent(600, first.id, { type: "goal" }), false);
+  assert.equal(s.session.updateEvent({ ...originals[1], playerId: first.id }, first.id, { type: "goal" }), false);
+  for (const playerId of [second.id, 999, undefined]) {
+    assert.equal(s.session.updateEvent(originals[0], playerId, { type: "pass", subtype: "regular", outcome: "completed" }), false);
+  }
+  s.update(); assert.equal(s.session.events, before);
+  assert.equal(s.session.getSessionData().nextEventId, 3);
+  assert(s.session.updateEvent(originals[0], current.id, { type: "pass", subtype: "long-ball", outcome: "completed" })); s.update();
+  assert.equal(s.session.events[0].playerId, current.id);
+  const reassigned = s.session.events;
+  // The stale caller object cannot restore a historical reference that is no longer stored.
+  assert.equal(s.session.updateEvent(originals[0], first.id, { type: "pass", subtype: "regular", outcome: "completed" }), false);
+  s.update(); assert.equal(s.session.events, reassigned);
+  assert.equal(s.session.getSessionData().nextEventId, 3);
+});
+
+test("Custom domain edits retain historical players or explicitly remove them without allowing arbitrary missing IDs", () => {
+  const s = domainSetup(), [historical, otherDeleted, current] = s.session.players;
+  assert(s.session.saveEvent(442.381, historical.id, { type: "custom", description: "Original" })); s.update();
+  const original = Object.freeze(s.session.events[0]);
+  assert(s.session.deletePlayer(historical.id)); s.update();
+  assert(s.session.deletePlayer(otherDeleted.id)); s.update();
+  assert(s.session.updateEvent(original, historical.id, { type: "custom", description: "  Edited  " })); s.update();
+  assert.equal(s.session.events[0].playerId, historical.id);
+  assert.equal(s.session.events[0].description, "Edited");
+  const before = s.session.events;
+  for (const playerId of [otherDeleted.id, 999]) {
+    assert.equal(s.session.updateEvent({ ...original, playerId }, playerId, { type: "custom", description: "Rejected" }), false);
+  }
+  assert.equal(s.session.saveEvent(500, historical.id, { type: "custom", description: "New" }), false);
+  s.update(); assert.equal(s.session.events, before);
+  assert(s.session.updateEvent(original, undefined, { type: "custom", description: "No player" })); s.update();
+  assert.equal(Object.hasOwn(s.session.events[0], "playerId"), false);
+  assert.equal(s.session.events[0].id, original.id);
+  assert.equal(s.session.events[0].timestamp, original.timestamp);
+  const withoutPlayer = s.session.events;
+  assert.equal(s.session.updateEvent(original, historical.id, { type: "custom", description: "Cannot restore old reference" }), false);
+  s.update(); assert.equal(s.session.events, withoutPlayer);
+  assert(s.session.updateEvent(original, current.id, { type: "custom", description: "Current player" })); s.update();
+  assert.equal(s.session.events[0].playerId, current.id);
+  assert.equal(s.session.getSessionData().nextEventId, 2);
+});
+
+test("validated imported historical references remain editable for required-player and Custom events", () => {
+  const s = domainSetup();
+  const { createSessionSnapshot } = s.h.load("src/utils/session.ts");
+  const { validateSession } = s.h.load("src/utils/sessionImport.ts");
+  const result = validateSession(createSessionSnapshot({
+    players: [{ id: 4, name: "Current player" }],
+    events: [
+      { id: 17, timestamp: 442.381, type: "pass", subtype: "regular", outcome: "completed", playerId: 8 },
+      { id: 22, timestamp: 500.381, type: "custom", description: "Historical", playerId: 8 },
+    ],
+    nextPlayerId: 9, nextEventId: 23, match: {},
+    createdAt: "2026-12-19T10:00:00Z", exportedAt: "2026-12-19T11:00:00Z",
+    video: { fileName: "match.mp4", fileSize: 123, duration: 1000 },
+  }));
+  assert(result.valid);
+  s.session.applyImportedSession(result.session); s.update();
+  const [pass, custom] = s.session.events;
+  assert(s.session.updateEvent(pass, 8, { type: "pass", subtype: "long-ball", outcome: "incomplete" })); s.update();
+  assert(s.session.updateEvent(custom, 8, { type: "custom", description: "Edited historical" })); s.update();
+  assert.equal(s.session.events[0].playerId, 8); assert.equal(s.session.events[1].playerId, 8);
+  const before = s.session.events;
+  assert.equal(s.session.updateEvent(pass, 9, { type: "pass", subtype: "regular", outcome: "completed" }), false);
+  assert.equal(s.session.saveEvent(600, 8, { type: "goal" }), false);
+  s.update(); assert.equal(s.session.events, before);
+  assert.equal(s.session.getSessionData().nextPlayerId, 9);
+  assert.equal(s.session.getSessionData().nextEventId, 23);
 });

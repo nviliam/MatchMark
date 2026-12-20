@@ -230,7 +230,7 @@ test("Custom uses normal create/edit/Cancel/Delete, exact panel seek and filtere
   const panel = s.h.render(s.components.EventsPanel, s.component("EventsPanel").props);
   assert.equal(text(nodes(panel, n => n.type === "option" && n.props.value === "custom")[0]), "Custom");
   const list = s.h.render(s.components.EventList, { ...s.component("EventsPanel").props, disabled: false });
-  nodes(list, n => n.type === "button")[1].props.onClick(); s.update();
+  nodes(list, n => n.props?.className === "event-list-seek")[1].props.onClick(); s.update();
   assert.equal(s.h.media.currentTime, 27.43); assert(!s.component("EventsPanel")); assert(s.h.media.paused);
   s.open(); s.component("EventsPanel").props.onStartReview(); s.update();
   assert.equal(s.component("ReviewControls").props.total, 2); assert.equal(s.h.media.currentTime, 0);

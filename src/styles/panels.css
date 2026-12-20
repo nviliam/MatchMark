@@ -116,9 +116,13 @@
 .roster-list li > span { flex: 1; min-width: 0; }
 .roster-list li { background: var(--panel-row-bg); }
 .player-edit-button,
-.player-delete-button { flex-shrink: 0; min-height: 32px; padding: 4px 8px; font-size: 0.75rem; }
-.player-delete-button { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
-.player-delete-button:hover:not(:disabled) { background: var(--danger-soft-hover); border-color: var(--danger); }
+.event-edit-button,
+.player-delete-button,
+.event-delete-button { flex-shrink: 0; min-height: 32px; padding: 4px 8px; font-size: 0.75rem; }
+.player-delete-button,
+.event-delete-button { color: var(--danger); border-color: var(--danger-border); background: var(--danger-soft); }
+.player-delete-button:hover:not(:disabled),
+.event-delete-button:hover:not(:disabled) { background: var(--danger-soft-hover); border-color: var(--danger); }
 .player-delete-confirmation { display: grid; gap: 10px; margin-bottom: 12px; font-size: 0.8rem; overflow-wrap: anywhere; }
 .player-delete-confirmation h3 { margin: 0; font-size: 0.85rem; }
 .player-delete-confirmation button { min-height: 36px; padding: 6px 10px; }
@@ -170,15 +174,20 @@
   list-style: none;
 }
 .event-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
   min-width: 0;
 }
-.event-list button {
+.event-list-seek {
   display: flex;
+  flex: 1 1 190px;
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
   gap: 2px;
-  width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 4px 8px;
   background: var(--panel-row-bg);
@@ -188,9 +197,35 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.event-list button:focus-visible {
+.event-list-seek:focus-visible {
   outline-offset: -3px;
 }
+.event-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.event-edit-button,
+.event-delete-button { min-height: 44px; }
+.event-delete-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.event-delete-confirmation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-row-bg);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.event-delete-confirmation > strong,
+.event-delete-confirmation .event-delete-actions { grid-column: 1 / -1; }
+.event-delete-confirmation button { min-height: 36px; padding: 4px 8px; }
 .event-list-heading {
   display: flex;
   align-items: baseline;
