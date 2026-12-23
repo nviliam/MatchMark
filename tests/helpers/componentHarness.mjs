@@ -39,8 +39,8 @@ export function createHarness(transformSource = source => source, globals = {}) 
   function load(relative) {
     const filename = path.resolve(root, relative);
     if (cache.has(filename)) return cache.get(filename).exports;
-    // Match Vite's default static PNG imports without evaluating image bytes as JS.
-    if (path.extname(filename) === ".png") {
+    // Match Vite's static PNG/WebP imports without evaluating image bytes as JS.
+    if ([".png", ".webp"].includes(path.extname(filename))) {
       const asset = { exports: { __esModule: true, default: "/" + path.relative(root, filename).split(path.sep).join("/") } };
       cache.set(filename, asset);
       return asset.exports;
